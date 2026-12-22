@@ -21,7 +21,7 @@ class _Phase:
         if self._velocity == 0:
             return self._holdingTime
         else:
-            calculated_time_minutes = np.ceil(abs((self._endTemp - self._startTemp) / (self._velocity/60)) + self._holdingTime).astype(int)
+            calculated_time_minutes = np.ceil(abs((self._endTemp - self._startTemp) / (self._velocity/60)) + self._holdingTime - 1e-9).astype(int)
             
             return calculated_time_minutes
 
@@ -71,6 +71,7 @@ class firingCurve:
         '''Updates the index and total time of the curve'''
         if startPhase is None:
             return
+        startPhase._setStartTemp(self._roomTemp)
         current = startPhase
         index = 0
         time = 0
@@ -78,7 +79,7 @@ class firingCurve:
             current._index = index
             time += current._time
             if current._nextPhase:
-                current._nextPhase._startTemp = current._endTemp
+                current._nextPhase._setStartTemp(current._endTemp)
             current = current._nextPhase
             index += 1
         self._totalTime = time

@@ -1,12 +1,21 @@
 # Firing Curve Simulator
+
+**Open the tool: https://harrietkallberg.github.io/glasscurve/**
+
+### How to use it
+1. Choose Celsius or Fahrenheit, then your glass, kiln, firing type, largest radius and number of layers.
+2. Adjust the top temperature, the time at top temperature and the room temperature if needed.
+3. Read the curve and the phase table. Hover over the curve to see the temperature at any point.
+4. Edit, insert or remove phases in the table. The curve and total time update as you type. "Restore calculated schedule" undoes all your phase changes.
+
+Some values are still unconfirmed and are listed at the bottom of the page. Always check the glass manufacturer's instructions before firing.
+
+### Run the page locally
+Run `python -m http.server` in this folder and open http://localhost:8000. The page is `index.html`, the calculations are in `curve.js` and the glass data is in `tables.json`. The feedback form is described in `survey-questions.md`.
+
+# Python module
 ### Overview
 This module simulates a firing curve for glass-making processes. It provides comprehensive management of temperature phases, enabling setting, updating, and removing phases as part of the curve. The system calculates the total time for the curve based on the durations of all phases.
-
-<div align="center">
-  <img src="firing_curves.webp" alt="The Art of Firing Curves" width="400">
-  <br>
-  <figcaption>The Art of Firing Curves - a detailed view.</figcaption>
-</div>
 
 # Features
 ### Add New Phases

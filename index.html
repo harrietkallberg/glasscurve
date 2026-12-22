@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glass firing schedule</title>
+<meta name="description" content="Calculate and adjust a firing schedule for full fusing, slumping and tack fusing glass.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f4f5f4, #151716);
+    --surface: light-dark(#ffffff, #1e2120);
+    --ink: light-dark(#1c2321, #eceeed);
+    --muted: light-dark(#59625f, #a6aeab);
+    --line: light-dark(#d9dedc, #363c3a);
+    --field: light-dark(#8a9490, #6f7875);
+    --curve: light-dark(#c2410c, #f0803c);
+    --action: light-dark(#17614f, #7ccdb5);
+    --error: light-dark(#b01e2e, #ff9a9f);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 1.2rem; margin: 0 0 12px; }
+  p { margin: 0 0 12px; max-width: 68ch; }
+  .muted, .hint { color: var(--muted); }
+  .hint { font-size: .875rem; }
+  .layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 32px; margin-top: 24px; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 20px; }
+  .field { margin-bottom: 16px; }
+  .field:last-child { margin-bottom: 0; }
+  label { display: block; font-weight: 600; margin-bottom: 4px; }
+  select, input {
+    width: 100%; min-height: 40px; padding: 6px 10px; font: inherit; color: inherit;
+    background: var(--surface); border: 1px solid var(--field); border-radius: 6px;
+  }
+  [aria-invalid="true"] { border: 2px solid var(--error); }
+  button {
+    min-height: 40px; padding: 6px 12px; font: inherit; cursor: pointer; white-space: nowrap;
+    color: var(--action); background: transparent; border: 1px solid var(--field); border-radius: 6px;
+  }
+  button:hover:not(:disabled) { border-color: var(--action); }
+  button:disabled { opacity: .45; cursor: default; }
+  a { color: var(--action); }
+  :focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+  .units { border: 0; padding: 0; margin: 0 0 16px; display: flex; flex-wrap: wrap; }
+  .units legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
+  .units label { flex: 1; margin: 0; font-weight: 400; position: relative; }
+  .units input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .units span { display: block; padding: 7px 4px; text-align: center; font-size: .875rem; border: 1px solid var(--field); white-space: nowrap; }
+  .units label:first-of-type span { border-radius: 6px 0 0 6px; }
+  .units label:last-of-type span { border-radius: 0 6px 6px 0; border-left: 0; }
+  .units input:checked + span { background: var(--action); color: var(--surface); font-weight: 600; }
+  .units input:focus-visible + span { outline: 3px solid var(--action); outline-offset: 2px; }
+  .total { font-size: 1.6rem; font-weight: 650; margin: 0; }
+  .chart { position: relative; margin: 12px 0 24px; }
+  .chart svg { display: block; width: 100%; height: 320px; }
+  .chart text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .chart .label { fill: var(--ink); font-weight: 600; stroke: var(--surface); stroke-width: 4px; paint-order: stroke; }
+  .grid { stroke: var(--line); }
+  .curve { fill: none; stroke: var(--curve); stroke-width: 2; stroke-linejoin: round; }
+  .active { fill: none; stroke: var(--curve); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: .4; }
+  .dot { fill: var(--curve); stroke: var(--surface); stroke-width: 2; }
+  .cross { stroke: var(--muted); }
+  .tip {
+    position: absolute; top: 0; pointer-events: none; white-space: nowrap; padding: 6px 10px;
+    background: var(--ink); color: var(--surface); border-radius: 6px; font-size: .875rem;
+  }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--line); }
+  td { white-space: nowrap; }
+  .from span { display: block; color: var(--muted); font-size: .875rem; }
+  thead th { font-size: .875rem; color: var(--muted); font-weight: 600; vertical-align: bottom; }
+  tbody th { font-weight: 600; }
+  td input { width: 76px; padding: 6px 8px; }
+  .actions { display: flex; gap: 6px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+  .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
+  .error { color: var(--error); font-weight: 600; }
+  .questions { margin-top: 32px; }
+  .questions ul { margin: 0; padding: 0; list-style: none; }
+  .questions li { padding: 14px 0; border-top: 1px solid var(--line); }
+  .questions li p { margin: 0 0 4px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 820px) { .layout { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Glass firing schedule</h1>
+  <p>Choose your glass and size to get a suggested firing schedule. You can then change every phase.</p>
+  <p class="muted">Several values are not confirmed yet. Always check the glass manufacturer's instructions before you fire.</p>
+  <p id="load-error" class="error" role="alert" hidden></p>
+
+  <div class="layout" id="app" hidden>
+    <form class="panel" id="settings" novalidate>
+      <h2>Settings</h2>
+      <fieldset class="field units">
+        <legend>Temperature unit</legend>
+        <label><input type="radio" name="unit" value="C" checked><span>Celsius (°C)</span></label>
+        <label><input type="radio" name="unit" value="F"><span>Fahrenheit (°F)</span></label>
+      </fieldset>
+      <div class="field"><label for="glass">Glass</label><select id="glass"></select></div>
+      <div class="field"><label for="oven">Kiln</label><select id="oven"></select></div>
+      <div class="field"><label for="firing">Firing type</label>
+        <select id="firing">
+          <option value="f">Full fuse</option>
+          <option value="s">Slump</option>
+          <option value="t">Tack fuse</option>
+        </select></div>
+      <div class="field"><label for="radius">Largest radius (probably cm)</label><select id="radius"></select>
+        <a class="hint" data-ask="size">Is this right?</a></div>
+      <div class="field"><label for="layers">Most layers at any point</label><select id="layers"></select></div>
+      <div class="field"><label for="top">Top temperature (<span class="unit"></span>)</label>
+        <input id="top" type="number" step="1" required aria-describedby="top-hint">
+        <div class="hint" id="top-hint"></div>
+        <a class="hint" data-ask="top">Is this right?</a></div>
+      <div class="field"><label for="hold">Time at top temperature (min)</label>
+        <input id="hold" type="number" min="1" max="15" step="1" value="10" required></div>
+      <div class="field"><label for="room">Room temperature (<span class="unit"></span>)</label>
+        <input id="room" type="number" step="1" required></div>
+    </form>
+
+    <section class="panel" aria-labelledby="result-title">
+      <h2 id="result-title">Total time</h2>
+      <p class="total" id="total" aria-live="polite"></p>
+      <p class="error" id="invalid" role="alert" hidden></p>
+      <div class="notice" id="notice" role="status" hidden>
+        <span id="notice-text"></span><button type="button" id="undo">Undo</button>
+      </div>
+
+      <div class="chart" id="chart"></div>
+
+      <h2>Phases</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr>
+            <th scope="col">Phase</th><th scope="col">From</th><th scope="col">To (<span class="unit"></span>)</th>
+            <th scope="col">Rate (<span class="unit"></span>/h)</th><th scope="col">Hold (min)</th>
+            <th scope="col">Phase time</th><th scope="col">Change</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="toolbar">
+        <button type="button" id="append">Add phase at end</button>
+        <button type="button" id="reset">Restore calculated schedule</button>
+      </div>
+      <p class="hint"><span id="speed-hint"></span> <a data-ask="cooling">Is the final cooling right?</a></p>
+    </section>
+  </div>
+
+  <section class="panel questions" id="questions" aria-labelledby="questions-title" hidden>
+    <h2 id="questions-title">Help us check the values</h2>
+    <p id="questions-intro"></p>
+    <ul id="question-list"></ul>
+  </section>
+</main>
+
+<script type="module">
+import { ovensFor, radiiFor, topRange, defaultTop, buildPhases, computeCurve, curvePoints, FULL_SPEED } from "./curve.js";
+
+// Prefilled Google Forms link. See survey-questions.md.
+const SURVEY_LINK = "https://docs.google.com/forms/d/e/1FAIpQLSeJqGpO78PGBLLaOsyCjS92ejH8LDd_xH4RyLkTbb-gEGk1Ag/viewform?usp=pp_url&entry.1640627767=QUESTION&entry.1676863195=SETTINGS&entry.1047528282=CURVE";
+
+// Functions, because the temperatures follow the chosen unit.
+const QUESTIONS = {
+  size: () => "Is the size a radius or a diameter, and is it in centimetres?",
+  top: () => "Is the top temperature right for this glass and firing type?",
+  tack: () => `Are the tack fuse temperatures too low? For float glass it is ${temp(660)}, below the whole slump range (${tempRange([670, 820])}).`,
+  cooling: () => `Should the kiln cool at ${rateText(20)} all the way to room temperature? That often takes about 22 hours.`,
+  other: () => "Have you found anything else that is wrong?",
+};
+
+const OVENS = { t: "Top-heated", s: "Side-heated" };
+const GLASS_NAMES = { "Floatglas 85": "Float glass 85", "Spektrum 96": "Spectrum 96" };
+const glassName = (glass) => GLASS_NAMES[glass.namn] ?? glass.namn;
+const $ = (id) => document.getElementById(id);
+const form = $("settings");
+
+let data;
+let phases = [];     // only what can be edited: { name, rate, endTemp, hold }
+let settings;        // last valid settings
+let edited = false;
+let undoState = null;
+let curve;
+let activePhase = null;
+
+/* ---------- units ---------- */
+
+// Everything is stored in °C and °C/h. Only what is shown or typed is converted.
+let unit = "C";
+const degrees = {
+  show: (c) => Math.round(unit === "F" ? c * 1.8 + 32 : c),
+  read: (n) => (unit === "F" ? (n - 32) / 1.8 : n),
+};
+const rates = {
+  show: (c) => Math.round(unit === "F" ? c * 1.8 : c),
+  read: (n) => (unit === "F" ? n / 1.8 : n),
+};
+const minutes = { show: (n) => n, read: (n) => n };
+const temp = (c) => `${degrees.show(c)} °${unit}`;
+const tempRange = ([low, high]) => `${degrees.show(low)}–${temp(high)}`;
+const rateText = (c) => `${rates.show(c)} °${unit}/h`;
+
+// Exact °C behind the two temperature fields, so rounding in °F never adds up.
+const exact = { top: 0, room: 20 };
+const LIMITS = { top: [550, 900], room: [10, 30] };
+
+function showTemperatureFields() {
+  for (const id of ["top", "room"]) {
+    [$(id).min, $(id).max] = LIMITS[id].map(degrees.show);
+    $(id).value = degrees.show(exact[id]);
+  }
+}
+
+function showUnit() {
+  form.elements.unit.value = unit;
+  for (const node of document.querySelectorAll(".unit")) node.textContent = `°${unit}`;
+  $("speed-hint").textContent = `A rate of ${rateText(FULL_SPEED)} or more means as fast as the kiln can go.`;
+  showTemperatureFields();
+  showTopHint();
+  renderQuestions();
+}
+
+function changeUnit(next) {
+  unit = next;
+  try { localStorage.setItem("unit", unit); } catch { /* the choice just isn't remembered */ }
+  writeSettings(settings);
+  showUnit();
+  checkInputs(form);
+  renderRows();
+}
+
+const formatTime = (total) => {
+  const h = Math.floor(total / 60), m = total % 60;
+  return h ? `${h} h ${m} min` : `${m} min`;
+};
+const setOptions = (select, options, wanted) => {
+  select.replaceChildren(...options.map(([value, text]) => new Option(text, value)));
+  if (options.some(([value]) => String(value) === String(wanted))) select.value = wanted;
+};
+const currentGlass = () => data.Glassorter[$("glass").value];
+
+/* ---------- settings ---------- */
+
+function syncOptions() {
+  const glass = currentGlass();
+  setOptions($("oven"), ovensFor(data, glass).map((o) => [o, OVENS[o]]), $("oven").value);
+  setOptions($("radius"), radiiFor(data, glass).map((r) => [r, r]), $("radius").value || 20);
+}
+
+function showTopHint() {
+  const range = topRange(currentGlass(), $("firing").value);
+  $("top-hint").textContent = range
+    ? `The table says ${tempRange(range)}. The suggestion is the midpoint.`
+    : `The table says ${temp(defaultTop(currentGlass(), $("firing").value))}.`;
+}
+
+const readSettings = () => ({
+  glassIndex: $("glass").value,
+  glass: currentGlass(),
+  oven: $("oven").value,
+  firing: $("firing").value,
+  radius: Number($("radius").value),
+  layers: Number($("layers").value),
+  top: exact.top,
+  hold: Number($("hold").value),
+  room: exact.room,
+});
+
+function writeSettings(s) {
+  $("glass").value = s.glassIndex;
+  syncOptions();
+  for (const key of ["oven", "firing", "radius", "layers", "hold"]) $(key).value = s[key];
+  exact.top = s.top;
+  exact.room = s.room;
+  showTemperatureFields();
+  showTopHint();
+}
+
+function rebuild() {
+  settings = readSettings();
+  phases = buildPhases(data, settings);
+  edited = false;
+  renderRows();
+}
+
+form.addEventListener("submit", (e) => e.preventDefault());
+form.addEventListener("input", (e) => {
+  if (e.target.name === "unit") return changeUnit(e.target.value);
+  const before = snapshot();
+  if (e.target.id in exact && e.target.checkValidity()) exact[e.target.id] = degrees.read(Number(e.target.value));
+  if (e.target.id === "glass") syncOptions();
+  if (e.target.id === "glass" || e.target.id === "firing") {
+    exact.top = defaultTop(currentGlass(), $("firing").value);
+    $("top").value = degrees.show(exact.top);
+    showTopHint();
+  }
+  if (!checkInputs(form)) return;
+  const hadEdits = edited;
+  rebuild();
+  if (hadEdits) offerUndo("The schedule was recalculated and your phase changes were replaced.", before);
+});
+
+/* ---------- undo ---------- */
+
+const snapshot = () => ({ settings, phases: phases.map((p) => ({ ...p })), edited });
+
+function offerUndo(text, state) {
+  undoState = state;
+  $("notice-text").textContent = text;
+  $("notice").hidden = false;
+}
+function clearUndo() {
+  undoState = null;
+  $("notice").hidden = true;
+}
+$("undo").addEventListener("click", () => {
+  ({ settings, phases, edited } = undoState);
+  writeSettings(settings);
+  checkInputs(form);
+  clearUndo();
+  renderRows();
+  $("append").focus();
+});
+
+/* ---------- validation ---------- */
+
+function checkInputs(scope) {
+  for (const input of scope.querySelectorAll('input[type="number"]')) {
+    input.setAttribute("aria-invalid", String(!input.checkValidity()));
+  }
+  const bad = document.querySelector('input[aria-invalid="true"]');
+  $("invalid").hidden = !bad;
+  if (bad) {
+    const name = bad.getAttribute("aria-label") || bad.labels[0].textContent;
+    $("invalid").textContent =
+      `${name}: enter a whole number from ${bad.min} to ${bad.max}. The curve shows the last valid values.`;
+  }
+  return !scope.querySelector('[aria-invalid="true"]');
+}
+
+/* ---------- phase table ---------- */
+
+const editableFields = () => [
+  { key: "endTemp", label: "end temperature", as: degrees, min: degrees.show(0), max: degrees.show(1000) },
+  { key: "rate", label: "rate", as: rates, min: 1, max: rates.show(9999) },
+  { key: "hold", label: "hold", as: minutes, min: 0, max: 1440 },
+];
+
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+
+function renderRows() {
+  $("rows").replaceChildren(...phases.map((phase, i) => {
+    const inputs = editableFields().map(({ key, label, as, min, max }) => {
+      const input = el("input", { type: "number", min, max, step: 1, required: true, value: as.show(phase[key]) });
+      input.setAttribute("aria-label", `Phase ${i + 1}, ${label}`);
+      input.addEventListener("input", () => {
+        const valid = checkInputs(row);
+        if (!input.checkValidity()) return;
+        phase[key] = as.read(Number(input.value));
+        edited = true;
+        clearUndo();
+        if (valid) update();
+      });
+      return el("td", {}, input);
+    });
+    const insert = el("button", { type: "button", textContent: "Insert before", onclick: () => insertPhase(i) });
+    insert.setAttribute("aria-label", `Insert before phase ${i + 1}`);
+    const remove = el("button", { type: "button", textContent: "Remove", disabled: phases.length === 1, onclick: () => removePhase(i) });
+    remove.setAttribute("aria-label", `Remove phase ${i + 1}`);
+
+    const name = el("th", { textContent: `${i + 1}. ${phase.name}` });
+    name.scope = "row";
+    const row = el("tr", {}, name, el("td", { className: "from" }), ...inputs,
+      el("td", { className: "time" }), el("td", {}, el("div", { className: "actions" }, insert, remove)));
+    const activate = (index) => () => { activePhase = index; drawChart(); };
+    row.addEventListener("pointerenter", activate(i));
+    row.addEventListener("pointerleave", activate(null));
+    row.addEventListener("focusin", activate(i));
+    row.addEventListener("focusout", activate(null));
+    return row;
+  }));
+  activePhase = null;
+  checkInputs($("rows"));
+  update();
+}
+
+function insertPhase(index) {
+  const startTemp = index === 0 ? settings.room : phases[index - 1].endTemp;
+  // A new phase starts as a plain hold, so the curve around it keeps its shape.
+  phases.splice(index, 0, { name: "Your phase", rate: 100, endTemp: startTemp, hold: 10 });
+  edited = true;
+  clearUndo();
+  renderRows();
+  $("rows").rows[index].querySelector("input").focus();
+}
+
+function removePhase(index) {
+  const before = snapshot();
+  phases.splice(index, 1);
+  edited = true;
+  renderRows();
+  offerUndo(`Phase ${index + 1} was removed.`, before);
+  $("undo").focus();
+}
+
+$("append").addEventListener("click", () => insertPhase(phases.length));
+$("reset").addEventListener("click", () => {
+  const before = snapshot();
+  writeSettings(settings);
+  checkInputs(form);
+  rebuild();
+  offerUndo("The calculated schedule is restored.", before);
+});
+
+function update() {
+  curve = computeCurve(settings.room, phases);
+  $("total").textContent = formatTime(curve.totalTime);
+  $("reset").disabled = !edited;
+  curve.steps.forEach((s, i) => {
+    const row = $("rows").rows[i];
+    const arrow = s.direction > 0 ? "↑ heating" : s.direction < 0 ? "↓ cooling" : "→ holding";
+    row.querySelector(".from").replaceChildren(temp(s.startTemp), el("span", { textContent: arrow }));
+    row.querySelector(".time").textContent = formatTime(s.time);
+  });
+  drawChart();
+  updateSurveyLinks();
+}
+
+/* ---------- chart ---------- */
+
+const SVG = "http://www.w3.org/2000/svg";
+const svgEl = (tag, attrs, text) => {
+  const node = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const chart = $("chart");
+const svg = svgEl("svg", { tabindex: 0, role: "img" });
+const tip = el("div", { className: "tip", hidden: true });
+const hover = svgEl("g", {});
+chart.append(svg, tip);
+let scale;
+
+function drawChart() {
+  const width = chart.clientWidth, height = 320;
+  if (!width || !curve) return;
+  const m = { left: 44, right: 16, top: 28, bottom: 40 };
+  const points = curvePoints(settings.room, curve.steps);
+  const total = Math.max(curve.totalTime, 1);
+  const peak = Math.max(...points.map((p) => p[1]));
+  const tick = unit === "F" ? 400 : 200;
+  const yMax = Math.max(tick, Math.ceil(degrees.show(peak) / tick) * tick);
+  const x = (t) => m.left + (t / total) * (width - m.left - m.right);
+  const yShown = (value) => height - m.bottom - (value / yMax) * (height - m.top - m.bottom);
+  const y = (c) => yShown(unit === "F" ? c * 1.8 + 32 : c);
+  const path = (list) => list.map(([t, c]) => `${x(t).toFixed(1)},${y(c).toFixed(1)}`).join(" ");
+  scale = { x, y, m, width, height, total };
+
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("aria-label",
+    `Firing curve with ${curve.steps.length} phases, peak ${temp(peak)}, total time ${formatTime(curve.totalTime)}. All values are in the table below.`);
+  const parts = [];
+  for (let value = 0; value <= yMax; value += tick) {
+    parts.push(svgEl("line", { class: "grid", x1: m.left, x2: width - m.right, y1: yShown(value), y2: yShown(value) }));
+    parts.push(svgEl("text", { x: m.left - 8, y: yShown(value) + 4, "text-anchor": "end" }, value));
+  }
+  parts.push(svgEl("text", { x: 4, y: 12 }, `°${unit}`));
+  const hours = total / 60;
+  const maxTicks = Math.max(2, Math.floor((width - m.left) / 60));
+  const step = [0.25, 0.5, 1, 2, 4, 6, 12, 24, 48].find((s) => hours / s <= maxTicks) ?? Math.ceil(hours / maxTicks);
+  for (let h = 0; h <= hours; h += step) {
+    parts.push(svgEl("text", { x: x(h * 60), y: height - m.bottom + 18, "text-anchor": "middle" }, h));
+  }
+  parts.push(svgEl("text", { x: width - m.right, y: height - 4, "text-anchor": "end" }, "Time (hours)"));
+
+  if (activePhase !== null && curve.steps[activePhase]) {
+    const s = curve.steps[activePhase];
+    const seg = [[s.startTime, s.startTemp], [s.endTime - s.hold, s.endTemp], [s.endTime, s.endTemp]];
+    parts.push(svgEl("polyline", { class: "active", points: path(seg) }));
+  }
+  parts.push(svgEl("polyline", { class: "curve", points: path(points) }));
+  points.forEach(([t, c]) => parts.push(svgEl("circle", { class: "dot", cx: x(t), cy: y(c), r: 4 })));
+  const [peakTime] = points.find((p) => p[1] === peak);
+  const nearEdge = x(peakTime) > width - 70;
+  parts.push(svgEl("text", { class: "label", x: x(peakTime) + (nearEdge ? -4 : 0), y: y(peak) - 10, "text-anchor": nearEdge ? "end" : "start" }, temp(peak)));
+  hover.replaceChildren();
+  tip.hidden = true;
+  svg.replaceChildren(...parts, hover);
+}
+
+let cursor = 0;
+function showAt(time) {
+  cursor = Math.min(Math.max(time, 0), curve.totalTime);
+  const index = Math.max(0, curve.steps.findIndex((s) => cursor <= s.endTime));
+  const s = curve.steps[index];
+  const ramp = s.time - s.hold;
+  const share = ramp > 0 ? Math.min(1, (cursor - s.startTime) / ramp) : 1;
+  const c = s.startTemp + (s.endTemp - s.startTemp) * share;
+  const { x, y, m, height, width } = scale;
+  hover.replaceChildren(
+    svgEl("line", { class: "cross", x1: x(cursor), x2: x(cursor), y1: m.top, y2: height - m.bottom }),
+    svgEl("circle", { class: "dot", cx: x(cursor), cy: y(c), r: 6 }));
+  tip.textContent = `Phase ${index + 1} · ${formatTime(Math.round(cursor))} · ${temp(c)}`;
+  tip.hidden = false;
+  tip.style.left = `${Math.min(Math.max(x(cursor) - tip.offsetWidth / 2, 0), width - tip.offsetWidth)}px`;
+}
+const hideCursor = () => { hover.replaceChildren(); tip.hidden = true; };
+const pointerTime = (e) => {
+  const { m, width, total } = scale;
+  return ((e.clientX - svg.getBoundingClientRect().left - m.left) / (width - m.left - m.right)) * total;
+};
+svg.addEventListener("pointermove", (e) => showAt(pointerTime(e)));
+svg.addEventListener("pointerdown", (e) => showAt(pointerTime(e)));
+svg.addEventListener("pointerleave", hideCursor);
+svg.addEventListener("blur", hideCursor);
+svg.addEventListener("keydown", (e) => {
+  const stops = curvePoints(settings.room, curve.steps).map((p) => p[0]);
+  const next = e.key === "ArrowRight" ? stops.find((t) => t > cursor) ?? curve.totalTime
+    : e.key === "ArrowLeft" ? stops.findLast((t) => t < cursor) ?? 0 : null;
+  if (next === null) return;
+  e.preventDefault();
+  showAt(next);
+});
+new ResizeObserver(drawChart).observe(chart);
+
+/* ---------- survey ---------- */
+
+function surveyUrl(id) {
+  const s = settings;
+  const firing = $("firing").selectedOptions[0].text;
+  const answers = {
+    QUESTION: `${id}: ${QUESTIONS[id]()}`,
+    SETTINGS: `${glassName(s.glass)}, ${OVENS[s.oven].toLowerCase()} kiln, ${firing.toLowerCase()}, radius ${s.radius}, ` +
+      `${s.layers} ${s.layers === 1 ? "layer" : "layers"}, top ${temp(s.top)} for ${s.hold} min, room ${temp(s.room)}`,
+    CURVE: (edited ? "Changed by the user: " : "Calculated: ") +
+      curve.steps.map((p, i) => `${i + 1}) ${temp(p.startTemp)} → ${temp(p.endTemp)}, ${rateText(p.rate)}, hold ${p.hold} min`).join("; "),
+  };
+  const url = new URL(SURVEY_LINK);
+  for (const [key, value] of [...url.searchParams]) {
+    if (value in answers) url.searchParams.set(key, answers[value]);
+  }
+  return url.href;
+}
+
+function renderQuestions() {
+  $("questions-intro").textContent = SURVEY_LINK
+    ? "We are unsure about these points. Answers open in Google Forms with your current settings filled in. We review every answer before anything in the tool changes."
+    : "We are unsure about these points. The answer form is not open yet.";
+  $("question-list").replaceChildren(...Object.entries(QUESTIONS).map(([id, question]) => {
+    const link = el("a", { textContent: id === "other" ? "Tell us" : "Answer" });
+    link.dataset.ask = id;
+    link.setAttribute("aria-label", `${link.textContent}: ${question()}`);
+    return el("li", {}, el("p", { textContent: question() }), link);
+  }));
+  for (const link of document.querySelectorAll("[data-ask]")) {
+    link.hidden = !SURVEY_LINK;
+    link.target = "_blank";
+    link.rel = "noopener";
+  }
+}
+
+function updateSurveyLinks() {
+  if (!SURVEY_LINK) return;
+  for (const link of document.querySelectorAll("[data-ask]")) link.href = surveyUrl(link.dataset.ask);
+}
+
+/* ---------- start ---------- */
+
+try {
+  const response = await fetch("tables.json");
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  data = await response.json();
+} catch (error) {
+  $("load-error").textContent = "The glass tables could not be loaded. Reload the page to try again.";
+  $("load-error").hidden = false;
+  throw error;
+}
+try { if (localStorage.getItem("unit") === "F") unit = "F"; } catch { /* default to °C */ }
+setOptions($("glass"), data.Glassorter.map((g, i) => [i, glassName(g)]));
+setOptions($("layers"), [1, 2, 3, 4, 5].map((n) => [n, n]), 2);
+syncOptions();
+exact.top = defaultTop(currentGlass(), $("firing").value);
+$("app").hidden = false;
+$("questions").hidden = false;
+showUnit();
+rebuild();
+</script>
+</body>
+</html>
