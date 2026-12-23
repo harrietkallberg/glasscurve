@@ -278,8 +278,8 @@
 </dialog>
 
 <script type="module">
-import { ovensFor, sizesFor, topRange, defaultTop, buildPhases, computeCurve, curvePoints, FULL_SPEED } from "./curve.js";
-import { encodeSchedule, decodeSchedule, LIMITS, MAX_NAME } from "./link.js";
+import { ovensFor, sizesFor, topRange, defaultTop, buildPhases, computeCurve, curvePoints, sameSchedule, FULL_SPEED } from "./curve.js";
+import { encodeSchedule, decodeSchedule, LIMITS, MAX_NAME, MAX_PHASES } from "./link.js";
 import qrcode from "./qrcode.js";
 
 // Prefilled Google Forms link. See survey-questions.md.
@@ -303,7 +303,8 @@ const form = $("settings");
 let data;
 let phases = [];     // only what can be edited: { name, rate, endTemp, hold }, and custom: true if the user added it
 let settings;        // last valid settings
-let edited = false;
+let edited = false;   // whether the phases differ from the calculated ones; update() works it out
+let outdated = false; // whether they differ only because the tables have changed since the link was made
 let editing = false;  // whether the phase table shows its input boxes
 let undoState = null;
 let curve;
@@ -404,7 +405,7 @@ function writeSettings(s) {
 function rebuild() {
   settings = readSettings();
   phases = buildPhases(data, settings);
-  edited = false;
+  outdated = false;
   renderRows();
 }
 
@@ -427,7 +428,7 @@ form.addEventListener("input", (e) => {
 
 /* ---------- undo ---------- */
 
-const snapshot = () => ({ settings, phases: phases.map((p) => ({ ...p })), edited });
+const snapshot = () => ({ settings, phases: phases.map((p) => ({ ...p })), outdated });
 
 function offerUndo(text, state) {
   undoState = state;
@@ -440,7 +441,7 @@ function clearUndo() {
   $("notice").hidden = true;
 }
 $("undo").addEventListener("click", () => {
-  ({ settings, phases, edited } = undoState);
+  ({ settings, phases, outdated } = undoState);
   writeSettings(settings);
   checkInputs(form);
   clearUndo();
@@ -496,7 +497,7 @@ function numberInput(i, { key, label, as, min, max }, value, change) {
   input.addEventListener("input", () => {
     if (input.checkValidity()) {
       change(as.read(Number(input.value)), input);
-      edited = true;
+      outdated = false;
       clearUndo();
     }
     if (checkInputs($("rows"))) update();
@@ -512,8 +513,8 @@ function nameInput(phase, i) {
   input.setAttribute("aria-label", `Phase ${i + 1}, name`);
   input.addEventListener("input", () => {
     phase.name = input.value.trim() || NEW_NAME;
-    edited = true;
-    saveLink();
+    outdated = false;
+    update();
     clearUndo();
   });
   return el("span", { className: "name" }, `${i + 1}.`, input);
@@ -583,6 +584,7 @@ let menuTop = 0;
 function placeMenu(button, index) {
   menuPhase = index;
   $("remove").disabled = phases.length === 1;
+  $("insert-above").disabled = $("insert-below").disabled = phases.length >= MAX_PHASES;
   const box = button.getBoundingClientRect();
   menuButton = button;
   menuTop = box.top;
@@ -609,7 +611,7 @@ function insertPhase(index) {
   const startTemp = index === 0 ? settings.room : phases[index - 1].endTemp;
   // A new phase starts as a plain hold, so the curve around it keeps its shape.
   phases.splice(index, 0, { name: NEW_NAME, custom: true, rate: 100, endTemp: startTemp, hold: 10 });
-  edited = true;
+  outdated = false;
   clearUndo();
   renderRows();
   $("rows").rows[index].querySelector("input").select();
@@ -641,7 +643,7 @@ function removePhase(index, meetAt) {
   const before = snapshot();
   if (meetAt !== undefined) phases[index - 1].endTemp = meetAt;
   phases.splice(index, 1);
-  edited = true;
+  outdated = false;
   renderRows();
   offerUndo(`Phase ${index + 1} was removed.`, before);
   $("undo").focus();
@@ -657,9 +659,11 @@ $("reset").addEventListener("click", () => {
 
 function update() {
   curve = computeCurve(settings.room, phases);
+  edited = !sameSchedule(phases, buildPhases(data, settings));
   $("total").textContent = formatTime(curve.totalTime);
   $("reset").disabled = !edited;
   $("edited").hidden = !edited;
+  $("edited").textContent = outdated ? "Older calculation" : "Edited";
   curve.steps.forEach((s, i) => {
     const row = $("rows").rows[i];
     const arrow = s.direction > 0 ? "↑ heating" : s.direction < 0 ? "↓ cooling" : "→ holding";
@@ -806,11 +810,16 @@ new ResizeObserver(drawChart).observe(chart);
 /* ---------- firing sheet ---------- */
 
 // The link's QR code, so a printed sheet can be scanned back into the page.
+// Returns null if the link is too long for a code that can be scanned at the size it is printed.
+const MAX_MODULES = 97;
 function drawCode(url) {
   const code = qrcode(0, "L");
-  code.addData(url);
-  code.make();
+  try {
+    code.addData(url);
+    code.make();
+  } catch { return null; }
   const n = code.getModuleCount(), quiet = 2;
+  if (n > MAX_MODULES) return null;
   let d = "";
   for (let row = 0; row < n; row++) {
     for (let col = 0; col < n; col++) if (code.isDark(row, col)) d += `M${col + quiet} ${row + quiet}h1v1h-1z`;
@@ -828,7 +837,7 @@ function renderSheet() {
     ["Glass", glassName(s.glass)], ["Kiln", OVENS[s.oven]], ["Firing type", firingName()],
     ["Largest dimension", `${s.size} (probably cm)`], ["Most layers", s.layers],
     ["Room temperature", temp(s.room)], ["Total time", formatTime(curve.totalTime)],
-    ["Schedule", edited ? "Edited by hand" : "As calculated"],
+    ["Schedule", outdated ? "Older calculation" : edited ? "Edited by hand" : "As calculated"],
   ];
   $("sheet-date").textContent = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   $("sheet-settings").replaceChildren(...facts.map(([name, value]) =>
@@ -840,7 +849,7 @@ function renderSheet() {
   $("sheet-link").hidden = !link;
   if (link) {
     $("sheet-link").href = link;
-    $("sheet-code").replaceChildren(drawCode(link));
+    $("sheet-code").replaceChildren(drawCode(link) ?? "");
   }
   $("sheet-rows").replaceChildren(...curve.steps.map((p, i) => el("tr", {},
     el("th", { textContent: `${i + 1}. ${p.name}` }),
@@ -864,26 +873,20 @@ $("download").addEventListener("click", () => window.print());
 
 /* ---------- link ---------- */
 
-const linkText = () => encodeSchedule(data, { settings, phases, edited, unit });
+const linkText = () => encodeSchedule(data, { settings, phases, edited: edited && !outdated, unit });
 // A file opened from disk has no address that works anywhere else.
 const scheduleLink = () => (location.protocol.startsWith("http") ? `${location.href.split("#")[0]}#${linkText()}` : null);
 
 // Keeps the address up to date, so a reload or a bookmark brings back the same schedule.
 let linkTimer = null;
-let lastWrite = -Infinity;
 let started = false;   // the address stays clean until something is changed
-function writeLink() {
-  clearTimeout(linkTimer);
-  linkTimer = null;
-  lastWrite = performance.now();
-  try { history.replaceState(null, "", `#${linkText()}`); } catch { /* the schedule just isn't in the address */ }
-}
 function saveLink() {
   if (!started) return;
-  // Browsers limit how often the address may change, so wait only when changes come close together.
   clearTimeout(linkTimer);
-  if (performance.now() - lastWrite > 400) writeLink();
-  else linkTimer = setTimeout(writeLink, 400);
+  const hash = `#${linkText()}`;
+  try { history.replaceState(null, "", hash); } catch { /* checked below */ }
+  // Browsers refuse many changes in a short time, for example while an arrow key is held down. Then try again.
+  if (location.hash !== hash) linkTimer = setTimeout(saveLink, 1000);
 }
 
 // Returns false if there is no schedule to open in the address.
@@ -895,16 +898,16 @@ function openLink() {
     offerUndo("The schedule in the link could not be read, so this is a calculated one.", null);
     return false;
   }
-  ({ settings, phases, edited, unit } = saved);
+  ({ settings, phases, outdated, unit } = saved);
   writeSettings(settings);
   showUnit();
   checkInputs(form);
   clearUndo();
   renderRows();
-  if (saved.outdated) offerUndo("The calculation has changed since this link was made. You see the schedule from the link.", null);
+  if (outdated) offerUndo("The calculation has changed since this link was made. You see the schedule from the link.", null);
   return true;
 }
-window.addEventListener("hashchange", () => { clearTimeout(linkTimer); linkTimer = null; openLink(); });
+window.addEventListener("hashchange", () => { clearTimeout(linkTimer); openLink(); });
 
 /* ---------- survey ---------- */
 
@@ -913,7 +916,7 @@ function surveyUrl() {
   const answers = {
     SETTINGS: `${glassName(s.glass)}, ${OVENS[s.oven].toLowerCase()} kiln, ${firingName().toLowerCase()}, largest dimension ${s.size}, ` +
       `${s.layers} ${s.layers === 1 ? "layer" : "layers"}, top ${temp(s.top)} for ${s.hold} min, room ${temp(s.room)}`,
-    CURVE: (edited ? "Changed by the user: " : "Calculated: ") +
+    CURVE: (outdated ? "From an older calculation: " : edited ? "Changed by the user: " : "Calculated: ") +
       curve.steps.map((p, i) => `${i + 1}) ${temp(p.startTemp)} → ${temp(p.endTemp)}, ${rateText(p.rate)}, hold ${p.hold} min`).join("; "),
   };
   const url = new URL(SURVEY_LINK);

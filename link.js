@@ -3,11 +3,11 @@
 // Every phase is in the link, also when the schedule is not edited. A link on an old firing sheet
 // therefore keeps its schedule even if tables.json has changed since.
 
-import { ovensFor, sizesFor, buildPhases } from "./curve.js";
+import { ovensFor, sizesFor, buildPhases, sameSchedule } from "./curve.js";
 
 export const LIMITS = { top: [550, 900], room: [10, 30], hold: [1, 15], layers: [1, 5] };
 const PHASE_LIMITS = { endTemp: [0, 1000], rate: [0.5, 9999], hold: [0, 1440] };
-const MAX_PHASES = 40;
+export const MAX_PHASES = 40;
 export const MAX_NAME = 40;
 
 // Six decimals keep a value typed in °F exact enough to show the same number again.
@@ -76,14 +76,10 @@ export function decodeSchedule(data, text) {
       if (index > 0) return { name: calculated[index - 1].name, ...values };
       return { name: (names.shift() ?? "").trim().slice(0, MAX_NAME) || "Your phase", custom: true, ...values };
     });
-    const close = (a, b) => Math.abs(a - b) < 1e-3;
-    const matches = phases.length === calculated.length && phases.every((p, i) => !p.custom &&
-      p.name === calculated[i].name && ["rate", "endTemp", "hold"].every((key) => close(p[key], calculated[i][key])));
     return {
       settings, phases,
-      edited: params.has("e") || !matches,
       // Not edited by the user, yet different: the tables have changed since the link was made.
-      outdated: !params.has("e") && !matches,
+      outdated: !params.has("e") && !sameSchedule(phases, calculated),
       unit: params.get("u") === "F" ? "F" : "C",
     };
   } catch (error) {

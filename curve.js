@@ -47,6 +47,14 @@ export function buildPhases(data, { glass, oven, size, layers, top, hold, room }
   ];
 }
 
+// Whether two lists of phases are the same schedule. The tolerance is just over half a degree
+// Fahrenheit, the most that rounding can add when a value is typed back in in °F.
+export function sameSchedule(a, b) {
+  const close = (x, y) => Math.abs(x - y) < 0.3;
+  return a.length === b.length && a.every((p, i) => !p.custom === !b[i].custom && p.name === b[i].name &&
+    close(p.endTemp, b[i].endTemp) && close(p.rate, b[i].rate) && p.hold === b[i].hold);
+}
+
 // Walks the phases from room temperature and works out everything that depends on a neighbour.
 export function computeCurve(room, phases) {
   let startTemp = room;
