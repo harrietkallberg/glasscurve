@@ -110,13 +110,13 @@
     body { font-size: 10pt; line-height: 1.35; }
     body > :not(#sheet) { display: none !important; }
     #sheet { display: block; padding-right: 1mm; }
-    #sheet h1 { font-size: 17pt; margin: 0; }
+    #sheet h1 { font-size: 15pt; margin: 0; }
     #sheet h2 { font-size: 11pt; margin: 0 0 1mm; }
-    #sheet header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3mm; }
+    #sheet header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2mm; }
     #sheet .top { display: flex; justify-content: space-between; gap: 5mm; margin-bottom: 2mm; }
-    #sheet dl { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr 1.5fr; align-content: start; gap: 5mm 4mm; margin: 0; }
-    #sheet-link { flex: none; width: 34mm; font-size: 8.5pt; text-align: center; color: var(--ink); }
-    #sheet #sheet-code svg { width: 34mm; height: 34mm; margin: 0 auto; }
+    #sheet dl { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr 1.5fr; align-content: start; gap: 3mm 4mm; margin: 0; }
+    #sheet-link { flex: none; width: 27mm; font-size: 8.5pt; text-align: center; color: var(--ink); }
+    #sheet #sheet-code svg { width: 27mm; height: 27mm; margin: 0 auto; }
     #sheet dt { font-size: 8.5pt; color: var(--muted); }
     #sheet dd { margin: 0; font-weight: 600; }
     #sheet svg { display: block; width: 100%; height: auto; }
@@ -125,13 +125,13 @@
     #sheet table { margin: 2mm 0 1mm; }
     #sheet th, #sheet td { padding: 1mm 2mm 1mm 0; border-bottom-color: #888; }
     #sheet thead th { font-size: 8.5pt; }
-    #sheet tbody tr { height: 11mm; break-inside: avoid; }
-    #sheet.long tbody tr { height: 8mm; }
+    #sheet tbody tr { height: 9mm; break-inside: avoid; }
+    #sheet.long tbody tr { height: 7mm; }
     #sheet .notes { width: 38%; padding-left: 2mm; border-left: 1px solid #888; }
-    #sheet .small { font-size: 8.5pt; margin: 0 0 4mm; max-width: none; }
+    #sheet .small { font-size: 8pt; margin: 0 0 2mm; max-width: none; }
     #sheet .boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; break-inside: avoid; }
-    #sheet .box { height: 50mm; padding: 2mm; border: 1px solid #888; }
-    #sheet.long .box { height: 38mm; }
+    #sheet .box { height: 36mm; padding: 2mm; border: 1px solid #888; }
+    #sheet.long .box { height: 30mm; }
   }
   @media (max-width: 820px) { .layout { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
   @media screen and (max-width: 480px) {
@@ -247,7 +247,7 @@
   <header><h1>Firing sheet</h1><span>Printed <span id="sheet-date"></span> &nbsp; Fired on ____________________</span></header>
   <div class="top">
     <dl id="sheet-settings"></dl>
-    <a id="sheet-link"><span id="sheet-code"></span>Open this schedule</a>
+    <a id="sheet-link"><span id="sheet-code"></span>Open schedule</a>
   </div>
   <div id="sheet-chart"></div>
   <table>
@@ -811,7 +811,7 @@ new ResizeObserver(drawChart).observe(chart);
 
 // The link's QR code, so a printed sheet can be scanned back into the page.
 // Returns null if the link is too long for a code that can be scanned at the size it is printed.
-const MAX_MODULES = 97;
+const MAX_MODULES = 77;
 function drawCode(url) {
   const code = qrcode(0, "L");
   try {
@@ -843,7 +843,7 @@ function renderSheet() {
   $("sheet-settings").replaceChildren(...facts.map(([name, value]) =>
     el("div", {}, el("dt", { textContent: name }), el("dd", { textContent: value }))));
   const drawing = svgEl("svg", {});
-  plot(drawing, 700, 250);
+  plot(drawing, 700, 200);
   $("sheet-chart").replaceChildren(drawing);
   const link = scheduleLink();
   $("sheet-link").hidden = !link;
