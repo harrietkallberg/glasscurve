@@ -626,21 +626,40 @@ let scale;
 
 function drawChart() {
   if (!chart.clientWidth || !curve) return;
-  scale = plot(svg, chart.clientWidth, 320, activePhase);
+  scale = plot(svg, chart.clientWidth, 320, { activePhase });
   hover.replaceChildren();
   tip.hidden = true;
   svg.append(hover);
 }
 
+// Shares of the width per phase, so a 22 h cooling doesn't hide a 27 min heating.
+// Half is split equally, half follows the square root of the time.
+function phaseScale(steps) {
+  const timed = steps.filter((s) => s.time > 0);
+  const roots = timed.reduce((sum, s) => sum + Math.sqrt(s.time), 0);
+  let start = 0;
+  const parts = timed.map((s) => {
+    const part = { s, start, share: 0.5 / timed.length + (0.5 * Math.sqrt(s.time)) / roots };
+    start += part.share;
+    return part;
+  });
+  return (t) => {
+    const part = parts.find(({ s }) => t <= s.endTime) ?? parts.at(-1);
+    return part ? part.start + part.share * ((t - part.s.startTime) / part.s.time) : 0;
+  };
+}
+
 // Draws the curve into any svg element and returns the scale it used.
-function plot(svg, width, height, activePhase = null) {
+// byPhase is for the firing sheet: the time axis is not linear, but shows when each phase ends.
+function plot(svg, width, height, { activePhase = null, byPhase = false } = {}) {
   const m = { left: 44, right: 16, top: 28, bottom: 40 };
   const points = curvePoints(settings.room, curve.steps);
   const total = Math.max(curve.totalTime, 1);
   const peak = Math.max(...points.map((p) => p[1]));
   const tick = unit === "F" ? 400 : 200;
   const yMax = Math.max(tick, Math.ceil(degrees.show(peak) / tick) * tick);
-  const x = (t) => m.left + (t / total) * (width - m.left - m.right);
+  const share = byPhase ? phaseScale(curve.steps) : (t) => t / total;
+  const x = (t) => m.left + share(t) * (width - m.left - m.right);
   const yShown = (value) => height - m.bottom - (value / yMax) * (height - m.top - m.bottom);
   const y = (c) => yShown(unit === "F" ? c * 1.8 + 32 : c);
   const path = (list) => list.map(([t, c]) => `${x(t).toFixed(1)},${y(c).toFixed(1)}`).join(" ");
@@ -653,13 +672,27 @@ function plot(svg, width, height, activePhase = null) {
     parts.push(svgEl("text", { x: m.left - 8, y: yShown(value) + 4, "text-anchor": "end" }, value));
   }
   parts.push(svgEl("text", { x: 4, y: 12 }, `°${unit}`));
-  const hours = total / 60;
-  const maxTicks = Math.max(2, Math.floor((width - m.left) / 60));
-  const step = [0.25, 0.5, 1, 2, 4, 6, 12, 24, 48].find((s) => hours / s <= maxTicks) ?? Math.ceil(hours / maxTicks);
-  for (let h = 0; h <= hours; h += step) {
-    parts.push(svgEl("text", { x: x(h * 60), y: height - m.bottom + 18, "text-anchor": "middle" }, h));
+  if (byPhase) {
+    const clock = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+    let lastLabel = -Infinity;
+    for (const [i, s] of [{ endTime: 0 }, ...curve.steps].entries()) {
+      const end = x(s.endTime);
+      parts.push(svgEl("line", { class: "grid", x1: end, x2: end, y1: m.top, y2: height - m.bottom }));
+      if (s.time > 0) parts.push(svgEl("text", { class: "label", x: (x(s.startTime) + end) / 2, y: 11, "text-anchor": "middle" }, i));
+      if (end - lastLabel < 32) continue;
+      parts.push(svgEl("text", { x: end, y: height - m.bottom + 18, "text-anchor": "middle" }, clock(s.endTime)));
+      lastLabel = end;
+    }
+  } else {
+    const hours = total / 60;
+    const maxTicks = Math.max(2, Math.floor((width - m.left) / 60));
+    const step = [0.25, 0.5, 1, 2, 4, 6, 12, 24, 48].find((s) => hours / s <= maxTicks) ?? Math.ceil(hours / maxTicks);
+    for (let h = 0; h <= hours; h += step) {
+      parts.push(svgEl("text", { x: x(h * 60), y: height - m.bottom + 18, "text-anchor": "middle" }, h));
+    }
   }
-  parts.push(svgEl("text", { x: width - m.right, y: height - 4, "text-anchor": "end" }, "Time (hours)"));
+  parts.push(svgEl("text", { x: width - m.right, y: height - 4, "text-anchor": "end" },
+    byPhase ? "Hours and minutes from the start (not to scale)" : "Time (hours)"));
 
   if (activePhase !== null && curve.steps[activePhase]) {
     const s = curve.steps[activePhase];
@@ -726,7 +759,7 @@ function renderSheet() {
   $("sheet-settings").replaceChildren(...facts.map(([name, value]) =>
     el("div", {}, el("dt", { textContent: name }), el("dd", { textContent: value }))));
   const drawing = svgEl("svg", {});
-  plot(drawing, 700, 250);
+  plot(drawing, 700, 250, { byPhase: true });
   $("sheet-chart").replaceChildren(drawing);
   $("sheet-rows").replaceChildren(...curve.steps.map((p, i) => el("tr", {},
     el("th", { textContent: `${i + 1}. ${p.name}` }),
