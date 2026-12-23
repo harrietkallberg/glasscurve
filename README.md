@@ -6,7 +6,7 @@
 1. Choose Celsius or Fahrenheit, then your glass, kiln, firing type, largest radius and number of layers.
 2. Adjust the top temperature, the time at top temperature and the room temperature if needed.
 3. Read the curve and the phase table. Hover over the curve to see the temperature at any point.
-4. Edit, insert or remove phases in the table. The curve and total time update as you type. "Restore calculated schedule" undoes all your phase changes.
+4. Edit phases in the table. The ⋯ menu on each row inserts a phase above or below it, or removes it. The curve and total time update as you type. "Restore calculated schedule" undoes all your phase changes.
 
 Some values are still unconfirmed and are listed at the bottom of the page. Always check the glass manufacturer's instructions before firing.
 

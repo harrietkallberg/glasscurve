@@ -71,18 +71,24 @@
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th, td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--line); }
   td { white-space: nowrap; }
-  .from span { display: block; color: var(--muted); font-size: .875rem; }
+  .direction { display: block; color: var(--muted); font-size: .875rem; font-weight: 400; }
   thead th { font-size: .875rem; color: var(--muted); font-weight: 600; vertical-align: bottom; }
   tbody th { font-weight: 600; }
   td input { width: 76px; padding: 6px 8px; }
-  .actions { display: flex; gap: 6px; }
+  .more { min-width: 40px; padding: 0; font-size: 1.25rem; line-height: 1; }
+  .menu { position: fixed; inset: auto; margin: 0; width: 180px; padding: 6px; }
+  .menu, dialog { color: var(--ink); background: var(--surface); border: 1px solid var(--field); border-radius: 8px; }
+  .menu button { display: block; width: 100%; text-align: left; border-color: transparent; }
+  dialog { width: min(420px, calc(100vw - 32px)); padding: 20px; }
+  dialog::backdrop { background: rgb(0 0 0 / .45); }
+  dialog .choices { display: grid; gap: 8px; }
+  .button { display: inline-block; padding: 8px 16px; border: 1px solid var(--field); border-radius: 6px; text-decoration: none; }
   .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
   .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
   .error { color: var(--error); font-weight: 600; }
   .questions { margin-top: 32px; }
-  .questions ul { margin: 0; padding: 0; list-style: none; }
-  .questions li { padding: 14px 0; border-top: 1px solid var(--line); }
-  .questions li p { margin: 0 0 4px; }
+  .questions ul { margin: 0 0 16px; padding-left: 20px; }
+  .questions li { margin-bottom: 6px; max-width: 68ch; }
   [hidden] { display: none !important; }
   @media (max-width: 820px) { .layout { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
 </style>
@@ -110,13 +116,11 @@
           <option value="s">Slump</option>
           <option value="t">Tack fuse</option>
         </select></div>
-      <div class="field"><label for="radius">Largest radius (probably cm)</label><select id="radius"></select>
-        <a class="hint" data-ask="size">Is this right?</a></div>
+      <div class="field"><label for="radius">Largest radius (probably cm)</label><select id="radius"></select></div>
       <div class="field"><label for="layers">Most layers at any point</label><select id="layers"></select></div>
       <div class="field"><label for="top">Top temperature (<span class="unit"></span>)</label>
         <input id="top" type="number" step="1" required aria-describedby="top-hint">
-        <div class="hint" id="top-hint"></div>
-        <a class="hint" data-ask="top">Is this right?</a></div>
+        <div class="hint" id="top-hint"></div></div>
       <div class="field"><label for="hold">Time at top temperature (min)</label>
         <input id="hold" type="number" min="1" max="15" step="1" value="10" required></div>
       <div class="field"><label for="room">Room temperature (<span class="unit"></span>)</label>
@@ -137,7 +141,7 @@
       <div class="scroll">
         <table>
           <thead><tr>
-            <th scope="col">Phase</th><th scope="col">From</th><th scope="col">To (<span class="unit"></span>)</th>
+            <th scope="col">Phase</th><th scope="col">From (<span class="unit"></span>)</th><th scope="col">To (<span class="unit"></span>)</th>
             <th scope="col">Rate (<span class="unit"></span>/h)</th><th scope="col">Hold (min)</th>
             <th scope="col">Phase time</th><th scope="col">Change</th>
           </tr></thead>
@@ -145,10 +149,9 @@
         </table>
       </div>
       <div class="toolbar">
-        <button type="button" id="append">Add phase at end</button>
         <button type="button" id="reset">Restore calculated schedule</button>
       </div>
-      <p class="hint"><span id="speed-hint"></span> <a data-ask="cooling">Is the final cooling right?</a></p>
+      <p class="hint"><span id="speed-hint"></span></p>
     </section>
   </div>
 
@@ -156,23 +159,40 @@
     <h2 id="questions-title">Help us check the values</h2>
     <p id="questions-intro"></p>
     <ul id="question-list"></ul>
+    <a class="button" id="survey" target="_blank" rel="noopener">Answer in Google Forms</a>
   </section>
 </main>
+
+<div class="menu" id="phase-menu" popover>
+  <button type="button" id="insert-above">Insert above</button>
+  <button type="button" id="insert-below">Insert below</button>
+  <button type="button" id="remove">Remove</button>
+</div>
+
+<dialog id="meet" aria-labelledby="meet-title">
+  <h2 id="meet-title"></h2>
+  <p id="meet-text"></p>
+  <div class="choices">
+    <button type="button" id="meet-previous"></button>
+    <button type="button" id="meet-next"></button>
+    <button type="button" id="meet-cancel">Cancel</button>
+  </div>
+</dialog>
 
 <script type="module">
 import { ovensFor, radiiFor, topRange, defaultTop, buildPhases, computeCurve, curvePoints, FULL_SPEED } from "./curve.js";
 
 // Prefilled Google Forms link. See survey-questions.md.
-const SURVEY_LINK = "https://docs.google.com/forms/d/e/1FAIpQLSeJqGpO78PGBLLaOsyCjS92ejH8LDd_xH4RyLkTbb-gEGk1Ag/viewform?usp=pp_url&entry.1640627767=QUESTION&entry.1676863195=SETTINGS&entry.1047528282=CURVE";
+const SURVEY_LINK = "https://docs.google.com/forms/d/e/1FAIpQLSeJqGpO78PGBLLaOsyCjS92ejH8LDd_xH4RyLkTbb-gEGk1Ag/viewform?usp=pp_url&entry.1676863195=SETTINGS&entry.1047528282=CURVE";
 
 // Functions, because the temperatures follow the chosen unit.
-const QUESTIONS = {
-  size: () => "Is the size a radius or a diameter, and is it in centimetres?",
-  top: () => "Is the top temperature right for this glass and firing type?",
-  tack: () => `Are the tack fuse temperatures too low? For float glass it is ${temp(660)}, below the whole slump range (${tempRange([670, 820])}).`,
-  cooling: () => `Should the kiln cool at ${rateText(20)} all the way to room temperature? That often takes about 22 hours.`,
-  other: () => "Have you found anything else that is wrong?",
-};
+const QUESTIONS = [
+  () => "Is the size a radius or a diameter, and is it in centimetres?",
+  () => "Is the top temperature right for this glass and firing type?",
+  () => `Are the tack fuse temperatures too low? For float glass it is ${temp(660)}, below the whole slump range (${tempRange([670, 820])}).`,
+  () => `Should the kiln cool at ${rateText(20)} all the way to room temperature? That often takes about 22 hours.`,
+  () => "Have you found anything else that is wrong?",
+];
 
 const OVENS = { t: "Top-heated", s: "Side-heated" };
 const GLASS_NAMES = { "Floatglas 85": "Float glass 85", "Spektrum 96": "Spectrum 96" };
@@ -324,7 +344,7 @@ $("undo").addEventListener("click", () => {
   checkInputs(form);
   clearUndo();
   renderRows();
-  $("append").focus();
+  $("rows").querySelector("input").focus();
 });
 
 /* ---------- validation ---------- */
@@ -357,30 +377,49 @@ const el = (tag, props = {}, ...children) => {
   return node;
 };
 
+// Two phases share the temperature where they meet: one phase's "To" is the next one's "From".
+function setEndTemp(index, celsius, source) {
+  phases[index].endTemp = celsius;
+  const twins = [
+    $("rows").rows[index].querySelector('[data-key="endTemp"]'),
+    $("rows").rows[index + 1]?.querySelector('[data-key="startTemp"]'),
+  ];
+  for (const twin of twins) if (twin && twin !== source) twin.value = degrees.show(celsius);
+}
+
+function numberInput(i, { key, label, as, min, max }, value, change) {
+  const input = el("input", { type: "number", min, max, step: 1, required: true, value: as.show(value) });
+  input.dataset.key = key;
+  input.setAttribute("aria-label", `Phase ${i + 1}, ${label}`);
+  input.addEventListener("input", () => {
+    if (input.checkValidity()) {
+      change(as.read(Number(input.value)), input);
+      edited = true;
+      clearUndo();
+    }
+    if (checkInputs($("rows"))) update();
+  });
+  return input;
+}
+
 function renderRows() {
   $("rows").replaceChildren(...phases.map((phase, i) => {
-    const inputs = editableFields().map(({ key, label, as, min, max }) => {
-      const input = el("input", { type: "number", min, max, step: 1, required: true, value: as.show(phase[key]) });
-      input.setAttribute("aria-label", `Phase ${i + 1}, ${label}`);
-      input.addEventListener("input", () => {
-        const valid = checkInputs(row);
-        if (!input.checkValidity()) return;
-        phase[key] = as.read(Number(input.value));
-        edited = true;
-        clearUndo();
-        if (valid) update();
-      });
-      return el("td", {}, input);
-    });
-    const insert = el("button", { type: "button", textContent: "Insert before", onclick: () => insertPhase(i) });
-    insert.setAttribute("aria-label", `Insert before phase ${i + 1}`);
-    const remove = el("button", { type: "button", textContent: "Remove", disabled: phases.length === 1, onclick: () => removePhase(i) });
-    remove.setAttribute("aria-label", `Remove phase ${i + 1}`);
+    const [endTemp, ...others] = editableFields();
+    // The first phase starts at room temperature, which is changed in the settings.
+    const from = i === 0 ? String(degrees.show(settings.room))
+      : numberInput(i, { ...endTemp, key: "startTemp", label: "start temperature" }, phases[i - 1].endTemp,
+        (value, source) => setEndTemp(i - 1, value, source));
+    const to = numberInput(i, endTemp, phase.endTemp, (value, source) => setEndTemp(i, value, source));
+    const inputs = others.map((field) => numberInput(i, field, phase[field.key], (value) => { phase[field.key] = value; }));
 
-    const name = el("th", { textContent: `${i + 1}. ${phase.name}` });
+    const more = el("button", { type: "button", className: "more", textContent: "⋯", onclick: () => placeMenu(more, i) });
+    more.popoverTargetElement = $("phase-menu");
+    more.setAttribute("aria-label", `Insert or remove at phase ${i + 1}`);
+
+    const name = el("th", {}, `${i + 1}. ${phase.name}`, el("span", { className: "direction" }));
     name.scope = "row";
-    const row = el("tr", {}, name, el("td", { className: "from" }), ...inputs,
-      el("td", { className: "time" }), el("td", {}, el("div", { className: "actions" }, insert, remove)));
+    const row = el("tr", {}, name, ...[from, to, ...inputs].map((cell) => el("td", {}, cell)),
+      el("td", { className: "time" }), el("td", {}, more));
     const activate = (index) => () => { activePhase = index; drawChart(); };
     row.addEventListener("pointerenter", activate(i));
     row.addEventListener("pointerleave", activate(null));
@@ -393,6 +432,32 @@ function renderRows() {
   update();
 }
 
+/* ---------- phase menu ---------- */
+
+let menuPhase = 0;
+
+function placeMenu(button, index) {
+  menuPhase = index;
+  $("remove").disabled = phases.length === 1;
+  const box = button.getBoundingClientRect();
+  const width = 180, height = 140;
+  const below = box.bottom + 4 + height < window.innerHeight;
+  $("phase-menu").style.left = `${Math.max(8, box.right - width)}px`;
+  $("phase-menu").style.top = `${below ? box.bottom + 4 : Math.max(8, box.top - 4 - height)}px`;
+}
+
+for (const [id, action] of [
+  ["insert-above", () => insertPhase(menuPhase)],
+  ["insert-below", () => insertPhase(menuPhase + 1)],
+  ["remove", () => askRemove(menuPhase)],
+]) {
+  $(id).addEventListener("click", () => { $("phase-menu").hidePopover(); action(); });
+}
+// The menu has a fixed position, so close it rather than let it drift from its row.
+document.addEventListener("scroll", () => {
+  if ($("phase-menu").matches(":popover-open")) $("phase-menu").hidePopover();
+}, true);
+
 function insertPhase(index) {
   const startTemp = index === 0 ? settings.room : phases[index - 1].endTemp;
   // A new phase starts as a plain hold, so the curve around it keeps its shape.
@@ -403,8 +468,24 @@ function insertPhase(index) {
   $("rows").rows[index].querySelector("input").focus();
 }
 
-function removePhase(index) {
+function askRemove(index) {
+  const previous = phases[index - 1], next = phases[index + 1];
+  const same = previous && degrees.show(previous.endTemp) === degrees.show(phases[index].endTemp);
+  if (!previous || !next || same) return removePhase(index);
+
+  $("meet-title").textContent = `Remove phase ${index + 1}, ${phases[index].name}?`;
+  $("meet-text").textContent = `At which temperature should phases ${index} and ${index + 2} meet?`;
+  $("meet-previous").textContent = `${temp(previous.endTemp)}, where phase ${index} ends now`;
+  $("meet-next").textContent = `${temp(phases[index].endTemp)}, where phase ${index + 2} starts now`;
+  $("meet-previous").onclick = () => { $("meet").close(); removePhase(index); };
+  $("meet-next").onclick = () => { $("meet").close(); removePhase(index, phases[index].endTemp); };
+  $("meet").showModal();
+}
+$("meet-cancel").addEventListener("click", () => $("meet").close());
+
+function removePhase(index, meetAt) {
   const before = snapshot();
+  if (meetAt !== undefined) phases[index - 1].endTemp = meetAt;
   phases.splice(index, 1);
   edited = true;
   renderRows();
@@ -412,7 +493,6 @@ function removePhase(index) {
   $("undo").focus();
 }
 
-$("append").addEventListener("click", () => insertPhase(phases.length));
 $("reset").addEventListener("click", () => {
   const before = snapshot();
   writeSettings(settings);
@@ -428,11 +508,11 @@ function update() {
   curve.steps.forEach((s, i) => {
     const row = $("rows").rows[i];
     const arrow = s.direction > 0 ? "↑ heating" : s.direction < 0 ? "↓ cooling" : "→ holding";
-    row.querySelector(".from").replaceChildren(temp(s.startTemp), el("span", { textContent: arrow }));
+    row.querySelector(".direction").textContent = arrow;
     row.querySelector(".time").textContent = formatTime(s.time);
   });
   drawChart();
-  updateSurveyLinks();
+  $("survey").href = surveyUrl();
 }
 
 /* ---------- chart ---------- */
@@ -535,11 +615,10 @@ new ResizeObserver(drawChart).observe(chart);
 
 /* ---------- survey ---------- */
 
-function surveyUrl(id) {
+function surveyUrl() {
   const s = settings;
   const firing = $("firing").selectedOptions[0].text;
   const answers = {
-    QUESTION: `${id}: ${QUESTIONS[id]()}`,
     SETTINGS: `${glassName(s.glass)}, ${OVENS[s.oven].toLowerCase()} kiln, ${firing.toLowerCase()}, radius ${s.radius}, ` +
       `${s.layers} ${s.layers === 1 ? "layer" : "layers"}, top ${temp(s.top)} for ${s.hold} min, room ${temp(s.room)}`,
     CURVE: (edited ? "Changed by the user: " : "Calculated: ") +
@@ -553,25 +632,8 @@ function surveyUrl(id) {
 }
 
 function renderQuestions() {
-  $("questions-intro").textContent = SURVEY_LINK
-    ? "We are unsure about these points. Answers open in Google Forms with your current settings filled in. We review every answer before anything in the tool changes."
-    : "We are unsure about these points. The answer form is not open yet.";
-  $("question-list").replaceChildren(...Object.entries(QUESTIONS).map(([id, question]) => {
-    const link = el("a", { textContent: id === "other" ? "Tell us" : "Answer" });
-    link.dataset.ask = id;
-    link.setAttribute("aria-label", `${link.textContent}: ${question()}`);
-    return el("li", {}, el("p", { textContent: question() }), link);
-  }));
-  for (const link of document.querySelectorAll("[data-ask]")) {
-    link.hidden = !SURVEY_LINK;
-    link.target = "_blank";
-    link.rel = "noopener";
-  }
-}
-
-function updateSurveyLinks() {
-  if (!SURVEY_LINK) return;
-  for (const link of document.querySelectorAll("[data-ask]")) link.href = surveyUrl(link.dataset.ask);
+  $("questions-intro").textContent = "We are unsure about these points. The form opens with your current settings filled in. We review every answer before anything in the tool changes.";
+  $("question-list").replaceChildren(...QUESTIONS.map((question) => el("li", { textContent: question() })));
 }
 
 /* ---------- start ---------- */
