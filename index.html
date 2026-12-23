@@ -77,6 +77,13 @@
   td input { width: 76px; padding: 6px 8px; }
   .more { min-width: 40px; padding: 0; font-size: 1.25rem; line-height: 1; }
   .menu { position: fixed; inset: auto; margin: 0; width: 180px; padding: 6px; }
+  .primary { padding: 8px 20px; font-weight: 600; color: var(--surface); background: var(--action); border-color: var(--action); }
+  .primary:hover:not(:disabled) { filter: brightness(1.12); }
+  .sheet-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 32px; }
+  .heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .heading h2 { margin: 0; }
+  .total-line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .badge { padding: 2px 10px; font-size: .875rem; font-weight: 600; border: 1px solid var(--curve); border-radius: 999px; color: var(--curve); }
   .menu, dialog { color: var(--ink); background: var(--surface); border: 1px solid var(--field); border-radius: 8px; }
   .menu button { display: block; width: 100%; text-align: left; border-color: transparent; }
   dialog { width: min(420px, calc(100vw - 32px)); padding: 20px; }
@@ -90,13 +97,45 @@
   .questions ul { margin: 0 0 16px; padding-left: 20px; }
   .questions li { margin-bottom: 6px; max-width: 68ch; }
   [hidden] { display: none !important; }
+  #sheet { display: none; }
+  @page { margin: 12mm; }
+  @media print {
+    :root { color-scheme: light; --page: #fff; --surface: #fff; --ink: #000; --muted: #444; --line: #bbb; }
+    body { font-size: 10pt; line-height: 1.35; }
+    body > :not(#sheet) { display: none !important; }
+    #sheet { display: block; padding-right: 1mm; }
+    #sheet h1 { font-size: 17pt; margin: 0; }
+    #sheet h2 { font-size: 11pt; margin: 0 0 1mm; }
+    #sheet header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3mm; }
+    #sheet dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm 4mm; margin: 0 0 3mm; }
+    #sheet dt { font-size: 8.5pt; color: var(--muted); }
+    #sheet dd { margin: 0; font-weight: 600; }
+    #sheet svg { display: block; width: 100%; height: auto; }
+    #sheet svg text { fill: var(--muted); font-size: 12px; }
+    #sheet svg .label { fill: var(--ink); font-weight: 600; }
+    #sheet table { margin: 2mm 0 1mm; }
+    #sheet th, #sheet td { padding: 1mm 2mm 1mm 0; border-bottom-color: #888; }
+    #sheet thead th { font-size: 8.5pt; }
+    #sheet tbody tr { height: 11mm; break-inside: avoid; }
+    #sheet.long tbody tr { height: 8mm; }
+    #sheet .notes { width: 38%; padding-left: 2mm; border-left: 1px solid #888; }
+    #sheet .small { font-size: 8.5pt; margin: 0 0 4mm; max-width: none; }
+    #sheet .boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; break-inside: avoid; }
+    #sheet .box { height: 60mm; padding: 2mm; border: 1px solid #888; }
+    #sheet.long .box { height: 42mm; }
+  }
   @media (max-width: 820px) { .layout { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+  @media screen and (max-width: 480px) {
+    .panel { padding: 16px; }
+    table, thead th, .direction { font-size: .8125rem; }
+    th, td { padding: 8px 3px; }
+  }
 </style>
 </head>
 <body>
 <main>
   <h1>Glass firing schedule</h1>
-  <p>Choose your glass and size to get a suggested firing schedule. You can then change every phase.</p>
+  <p>Choose your glass and size to get a suggested firing schedule. Adjust it if you need to, then take the firing sheet to the kiln.</p>
   <p class="muted">Several values are not confirmed yet. Always check the glass manufacturer's instructions before you fire.</p>
   <p id="load-error" class="error" role="alert" hidden></p>
 
@@ -129,7 +168,10 @@
 
     <section class="panel" aria-labelledby="result-title">
       <h2 id="result-title">Total time</h2>
-      <p class="total" id="total" aria-live="polite"></p>
+      <div class="total-line">
+        <p class="total" id="total" aria-live="polite"></p>
+        <span class="badge" id="edited" hidden>Edited</span>
+      </div>
       <p class="error" id="invalid" role="alert" hidden></p>
       <div class="notice" id="notice" role="status" hidden>
         <span id="notice-text"></span><button type="button" id="undo">Undo</button>
@@ -137,18 +179,26 @@
 
       <div class="chart" id="chart"></div>
 
-      <h2>Phases</h2>
+      <div class="sheet-action">
+        <button type="button" class="primary" id="download">Download firing sheet</button>
+        <span class="hint">One page with room for notes. Choose “Save as PDF” or print it.</span>
+      </div>
+
+      <div class="heading">
+        <h2>Phases</h2>
+        <button type="button" id="edit">Edit phases</button>
+      </div>
       <div class="scroll">
         <table>
           <thead><tr>
             <th scope="col">Phase</th><th scope="col">From (<span class="unit"></span>)</th><th scope="col">To (<span class="unit"></span>)</th>
             <th scope="col">Rate (<span class="unit"></span>/h)</th><th scope="col">Hold (min)</th>
-            <th scope="col">Phase time</th><th scope="col">Change</th>
+            <th scope="col">Phase time</th><th scope="col" id="change-heading" hidden>Change</th>
           </tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
-      <div class="toolbar">
+      <div class="toolbar" id="edit-tools" hidden>
         <button type="button" id="reset">Restore calculated schedule</button>
       </div>
       <p class="hint"><span id="speed-hint"></span></p>
@@ -162,6 +212,21 @@
     <a class="button" id="survey" target="_blank" rel="noopener">Answer in Google Forms</a>
   </section>
 </main>
+
+<section id="sheet" aria-hidden="true">
+  <header><h1>Firing sheet</h1><span>Printed <span id="sheet-date"></span> &nbsp; Fired on ____________________</span></header>
+  <dl id="sheet-settings"></dl>
+  <div id="sheet-chart"></div>
+  <table>
+    <thead><tr><th>Phase</th><th>From</th><th>To</th><th>Rate</th><th>Hold</th><th>Time</th><th class="notes">What happened</th></tr></thead>
+    <tbody id="sheet-rows"></tbody>
+  </table>
+  <p class="small"><span id="sheet-hint"></span> Several values are not confirmed. Check the glass manufacturer's instructions before you fire.</p>
+  <div class="boxes">
+    <div class="box"><h2>Result</h2></div>
+    <div class="box"><h2>Change next time</h2></div>
+  </div>
+</section>
 
 <div class="menu" id="phase-menu" popover>
   <button type="button" id="insert-above">Insert above</button>
@@ -204,6 +269,7 @@ let data;
 let phases = [];     // only what can be edited: { name, rate, endTemp, hold }
 let settings;        // last valid settings
 let edited = false;
+let editing = false;  // whether the phase table shows its input boxes
 let undoState = null;
 let curve;
 let activePhase = null;
@@ -344,7 +410,7 @@ $("undo").addEventListener("click", () => {
   checkInputs(form);
   clearUndo();
   renderRows();
-  $("rows").querySelector("input").focus();
+  $("edit").focus();
 });
 
 /* ---------- validation ---------- */
@@ -360,6 +426,7 @@ function checkInputs(scope) {
     $("invalid").textContent =
       `${name}: enter a whole number from ${bad.min} to ${bad.max}. The curve shows the last valid values.`;
   }
+  $("download").disabled = Boolean(bad); // never print a sheet that differs from the fields
   return !scope.querySelector('[aria-invalid="true"]');
 }
 
@@ -402,24 +469,37 @@ function numberInput(i, { key, label, as, min, max }, value, change) {
   return input;
 }
 
+function editCells(phase, i) {
+  const [endTemp, ...others] = editableFields();
+  // The first phase starts at room temperature, which is changed in the settings.
+  const from = i === 0 ? String(degrees.show(settings.room))
+    : numberInput(i, { ...endTemp, key: "startTemp", label: "start temperature" }, phases[i - 1].endTemp,
+      (value, source) => setEndTemp(i - 1, value, source));
+  const to = numberInput(i, endTemp, phase.endTemp, (value, source) => setEndTemp(i, value, source));
+  const inputs = others.map((field) => numberInput(i, field, phase[field.key], (value) => { phase[field.key] = value; }));
+
+  const more = el("button", { type: "button", className: "more", textContent: "⋯", onclick: () => placeMenu(more, i) });
+  more.popoverTargetElement = $("phase-menu");
+  more.setAttribute("aria-label", `Insert or remove at phase ${i + 1}`);
+  return { values: [from, to, ...inputs], more };
+}
+
+const readCells = (phase, i) => ({
+  values: [
+    degrees.show(i === 0 ? settings.room : phases[i - 1].endTemp),
+    degrees.show(phase.endTemp), rates.show(phase.rate), phase.hold,
+  ],
+});
+
 function renderRows() {
+  $("edit").textContent = editing ? "Done" : "Edit phases";
+  $("edit-tools").hidden = $("change-heading").hidden = !editing;
   $("rows").replaceChildren(...phases.map((phase, i) => {
-    const [endTemp, ...others] = editableFields();
-    // The first phase starts at room temperature, which is changed in the settings.
-    const from = i === 0 ? String(degrees.show(settings.room))
-      : numberInput(i, { ...endTemp, key: "startTemp", label: "start temperature" }, phases[i - 1].endTemp,
-        (value, source) => setEndTemp(i - 1, value, source));
-    const to = numberInput(i, endTemp, phase.endTemp, (value, source) => setEndTemp(i, value, source));
-    const inputs = others.map((field) => numberInput(i, field, phase[field.key], (value) => { phase[field.key] = value; }));
-
-    const more = el("button", { type: "button", className: "more", textContent: "⋯", onclick: () => placeMenu(more, i) });
-    more.popoverTargetElement = $("phase-menu");
-    more.setAttribute("aria-label", `Insert or remove at phase ${i + 1}`);
-
+    const { values, more } = editing ? editCells(phase, i) : readCells(phase, i);
     const name = el("th", {}, `${i + 1}. ${phase.name}`, el("span", { className: "direction" }));
     name.scope = "row";
-    const row = el("tr", {}, name, ...[from, to, ...inputs].map((cell) => el("td", {}, cell)),
-      el("td", { className: "time" }), el("td", {}, more));
+    const row = el("tr", {}, name, ...values.map((cell) => el("td", {}, cell)),
+      el("td", { className: "time" }), ...(more ? [el("td", {}, more)] : []));
     const activate = (index) => () => { activePhase = index; drawChart(); };
     row.addEventListener("pointerenter", activate(i));
     row.addEventListener("pointerleave", activate(null));
@@ -431,6 +511,11 @@ function renderRows() {
   checkInputs($("rows"));
   update();
 }
+
+$("edit").addEventListener("click", () => {
+  editing = !editing;
+  renderRows();
+});
 
 /* ---------- phase menu ---------- */
 
@@ -505,6 +590,7 @@ function update() {
   curve = computeCurve(settings.room, phases);
   $("total").textContent = formatTime(curve.totalTime);
   $("reset").disabled = !edited;
+  $("edited").hidden = !edited;
   curve.steps.forEach((s, i) => {
     const row = $("rows").rows[i];
     const arrow = s.direction > 0 ? "↑ heating" : s.direction < 0 ? "↓ cooling" : "→ holding";
@@ -532,8 +618,15 @@ chart.append(svg, tip);
 let scale;
 
 function drawChart() {
-  const width = chart.clientWidth, height = 320;
-  if (!width || !curve) return;
+  if (!chart.clientWidth || !curve) return;
+  scale = plot(svg, chart.clientWidth, 320, activePhase);
+  hover.replaceChildren();
+  tip.hidden = true;
+  svg.append(hover);
+}
+
+// Draws the curve into any svg element and returns the scale it used.
+function plot(svg, width, height, activePhase = null) {
   const m = { left: 44, right: 16, top: 28, bottom: 40 };
   const points = curvePoints(settings.room, curve.steps);
   const total = Math.max(curve.totalTime, 1);
@@ -544,8 +637,6 @@ function drawChart() {
   const yShown = (value) => height - m.bottom - (value / yMax) * (height - m.top - m.bottom);
   const y = (c) => yShown(unit === "F" ? c * 1.8 + 32 : c);
   const path = (list) => list.map(([t, c]) => `${x(t).toFixed(1)},${y(c).toFixed(1)}`).join(" ");
-  scale = { x, y, m, width, height, total };
-
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   svg.setAttribute("aria-label",
     `Firing curve with ${curve.steps.length} phases, peak ${temp(peak)}, total time ${formatTime(curve.totalTime)}. All values are in the table below.`);
@@ -573,9 +664,8 @@ function drawChart() {
   const [peakTime] = points.find((p) => p[1] === peak);
   const nearEdge = x(peakTime) > width - 70;
   parts.push(svgEl("text", { class: "label", x: x(peakTime) + (nearEdge ? -4 : 0), y: y(peak) - 10, "text-anchor": nearEdge ? "end" : "start" }, temp(peak)));
-  hover.replaceChildren();
-  tip.hidden = true;
-  svg.replaceChildren(...parts, hover);
+  svg.replaceChildren(...parts);
+  return { x, y, m, width, height, total };
 }
 
 let cursor = 0;
@@ -613,13 +703,50 @@ svg.addEventListener("keydown", (e) => {
 });
 new ResizeObserver(drawChart).observe(chart);
 
+/* ---------- firing sheet ---------- */
+
+const firingName = () => $("firing").selectedOptions[0].text;
+
+function renderSheet() {
+  const s = settings;
+  const facts = [
+    ["Glass", glassName(s.glass)], ["Kiln", OVENS[s.oven]], ["Firing type", firingName()],
+    ["Largest radius (probably cm)", s.radius], ["Most layers", s.layers],
+    ["Room temperature", temp(s.room)], ["Total time", formatTime(curve.totalTime)],
+    ["Schedule", edited ? "Edited by hand" : "As calculated"],
+  ];
+  $("sheet-date").textContent = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  $("sheet-settings").replaceChildren(...facts.map(([name, value]) =>
+    el("div", {}, el("dt", { textContent: name }), el("dd", { textContent: value }))));
+  const drawing = svgEl("svg", {});
+  plot(drawing, 700, 250);
+  $("sheet-chart").replaceChildren(drawing);
+  $("sheet-rows").replaceChildren(...curve.steps.map((p, i) => el("tr", {},
+    el("th", { textContent: `${i + 1}. ${p.name}` }),
+    ...[temp(p.startTemp), temp(p.endTemp), rateText(p.rate), `${p.hold} min`, formatTime(p.time)]
+      .map((text) => el("td", { textContent: text })),
+    el("td", { className: "notes" }))));
+  $("sheet").classList.toggle("long", curve.steps.length > 6);
+  $("sheet-hint").textContent = $("speed-hint").textContent;
+}
+
+// Also covers printing from the browser's own menu. The title becomes the PDF's file name.
+const pageTitle = document.title;
+window.addEventListener("beforeprint", () => {
+  renderSheet();
+  const now = new Date();
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+  document.title = `Firing sheet ${day} ${glassName(settings.glass)} ${firingName().toLowerCase()}`;
+});
+window.addEventListener("afterprint", () => { document.title = pageTitle; });
+$("download").addEventListener("click", () => window.print());
+
 /* ---------- survey ---------- */
 
 function surveyUrl() {
   const s = settings;
-  const firing = $("firing").selectedOptions[0].text;
   const answers = {
-    SETTINGS: `${glassName(s.glass)}, ${OVENS[s.oven].toLowerCase()} kiln, ${firing.toLowerCase()}, radius ${s.radius}, ` +
+    SETTINGS: `${glassName(s.glass)}, ${OVENS[s.oven].toLowerCase()} kiln, ${firingName().toLowerCase()}, radius ${s.radius}, ` +
       `${s.layers} ${s.layers === 1 ? "layer" : "layers"}, top ${temp(s.top)} for ${s.hold} min, room ${temp(s.room)}`,
     CURVE: (edited ? "Changed by the user: " : "Calculated: ") +
       curve.steps.map((p, i) => `${i + 1}) ${temp(p.startTemp)} → ${temp(p.endTemp)}, ${rateText(p.rate)}, hold ${p.hold} min`).join("; "),
@@ -632,7 +759,7 @@ function surveyUrl() {
 }
 
 function renderQuestions() {
-  $("questions-intro").textContent = "We are unsure about these points. The form opens with your current settings filled in. We review every answer before anything in the tool changes.";
+  $("questions-intro").textContent = "Tried this schedule? Tell us how it went. We are especially unsure about the points below. The form opens with your current settings filled in. We review every answer before anything in the tool changes.";
   $("question-list").replaceChildren(...QUESTIONS.map((question) => el("li", { textContent: question() })));
 }
 
