@@ -21,7 +21,7 @@ The text for the Google Form. The page fills in questions 2 and 3 automatically.
 | 9 | May we contact you about your response? If so, please enter your email address. | Short answer | No |
 
 **Question 1, options**
-- Size: radius or diameter, and the unit
+- The unit for the size
 - Top temperature
 - Tack fuse temperatures
 - Final cooling

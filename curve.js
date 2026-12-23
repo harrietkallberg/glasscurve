@@ -6,13 +6,14 @@ export const FULL_SPEED = 999; // °C/h, "as fast as the kiln can go"
 const tableFor = (list, category, oven) =>
   list.find((t) => t.kategori === category && (oven === undefined || t.ugn === oven)).tabell;
 
-const lookup = (table, radius, layers) =>
-  table.find((row) => String(radius) in row)[radius][layers];
+// size is the largest dimension of the piece: the diameter, if it is round.
+const lookup = (table, size, layers) =>
+  table.find((row) => String(size) in row)[size][layers];
 
 export const ovensFor = (data, glass) =>
   data["Tider for uppvarmning"].filter((t) => t.kategori === glass.kategori).map((t) => t.ugn);
 
-export const radiiFor = (data, glass) =>
+export const sizesFor = (data, glass) =>
   tableFor(data["Halltider"], glass.kategori).map((row) => Number(Object.keys(row)[0]));
 
 // The table's [min, max] range, or null when it has a single value (tack fuse).
@@ -28,13 +29,13 @@ export function defaultTop(glass, firing) {
 
 // Builds the five standard phases. A phase holds only what can be edited;
 // computeCurve always works out start temperature and time.
-export function buildPhases(data, { glass, oven, radius, layers, top, hold, room }) {
+export function buildPhases(data, { glass, oven, size, layers, top, hold, room }) {
   const melt = data["Inledande_smaltpunkt"];
   const upper = glass.o_astemp;
   const lower = glass.n_astemp;
-  const heatTime = lookup(tableFor(data["Tider for uppvarmning"], glass.kategori, oven), radius, layers);
-  const coolTime = lookup(tableFor(data["Halltider"], glass.kategori), radius, layers);
-  const annealTime = lookup(tableFor(data["Avspanningstider"], glass.kategori), radius, layers);
+  const heatTime = lookup(tableFor(data["Tider for uppvarmning"], glass.kategori, oven), size, layers);
+  const coolTime = lookup(tableFor(data["Halltider"], glass.kategori), size, layers);
+  const annealTime = lookup(tableFor(data["Avspanningstider"], glass.kategori), size, layers);
   const rate = (from, to, minutes) => Math.trunc((60 * Math.abs(to - from)) / minutes);
 
   return [

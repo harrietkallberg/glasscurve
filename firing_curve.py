@@ -307,7 +307,7 @@ class GlassTypeHandler:
         # Radius Selection
         valid_radii = [5, 10, 20, 30, 40, 50, 60]
         while True:
-            print("Vilken är din största radie? \nBara 5, 10, 20, 30, 40, 50, 60 är tillåtna")
+            print("Vilket är ditt största mått (diametern om det är runt)? \nBara 5, 10, 20, 30, 40, 50, 60 är tillåtna")
             radius_input = input("Skriv ett tal och klicka enter: ").strip()
             if radius_input.isdigit() and int(radius_input) in valid_radii:
                 radius = int(radius_input)
@@ -381,7 +381,7 @@ class GlassTypeHandler:
         print('Du har valt följande glas:')
         for key, value in glass_info.items():
             print(f"{key}: {value}")  # Debug print
-        print('ugnstyp = ', oven_type, '\nstörsta radie =', radius,
+        print('ugnstyp = ', oven_type, '\nstörsta mått =', radius,
               '\nantal lager =',layers, 
               '\nantal minuter =',minutes, 
               '\nrumstemperatur =',room_temp, 
