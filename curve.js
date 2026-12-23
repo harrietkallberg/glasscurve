@@ -52,9 +52,9 @@ export function computeCurve(room, phases) {
   let startTemp = room;
   let startTime = 0;
   const steps = phases.map((phase) => {
-    // The small margin stops rounding noise from °F input adding a whole minute.
+    // The small margin stops rounding noise from °F input or a link adding a whole minute.
     const exactTime = Math.abs((phase.endTemp - startTemp) / (phase.rate / 60)) + phase.hold;
-    const time = Math.ceil(exactTime - 1e-9);
+    const time = Math.ceil(exactTime - 1e-3);
     const step = {
       ...phase,
       startTemp,

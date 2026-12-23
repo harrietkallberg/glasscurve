@@ -7,12 +7,14 @@
 2. Adjust the top temperature, the time at top temperature and the room temperature if needed.
 3. Read the curve and the phase table. Hover over the curve to see the temperature at any point.
 4. Click "Edit phases" if you want to change something, and "Done" when you are finished. The ⋯ menu on each phase inserts a phase above or below it, or removes it. Phases you have added can be renamed. The curve and total time update as you type. "Restore calculated schedule" undoes all your phase changes. A changed schedule is marked "Edited".
-5. Click "Download firing sheet" and save it as a PDF or print it. The page has the settings, curve and phases, with room for notes from the firing.
+5. Click "Download firing sheet" and save it as a PDF or print it. The page has the settings, curve and phases, with room for notes from the firing. Scan the code on it, or click it in the PDF, to open the same schedule again.
+
+The address of the page always holds your schedule, so you can reload, bookmark or share it.
 
 Some values are still unconfirmed and are listed at the bottom of the page. Always check the glass manufacturer's instructions before firing.
 
 ### Run the page locally
-Run `python -m http.server` in this folder and open http://localhost:8000. The page is `index.html`, the calculations are in `curve.js` and the glass data is in `tables.json`. The feedback form is described in `survey-questions.md`.
+Run `python -m http.server` in this folder and open http://localhost:8000. The page is `index.html`, the calculations are in `curve.js`, the link is made in `link.js` and the glass data is in `tables.json`. `qrcode.js` is [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4 by Kazuhiko Arase (MIT license), unchanged. The feedback form is described in `survey-questions.md`.
 
 # Python module
 ### Overview
