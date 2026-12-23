@@ -67,30 +67,104 @@
     position: absolute; top: 0; pointer-events: none; white-space: nowrap; padding: 6px 10px;
     background: var(--ink); color: var(--surface); border-radius: 6px; font-size: .875rem;
   }
-  .scroll { overflow-x: auto; }
+  .scroll { overflow-x: auto; container-type: inline-size; }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th, td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--line); }
   td { white-space: nowrap; }
-  .from span { display: block; color: var(--muted); font-size: .875rem; }
+  .direction { display: block; color: var(--muted); font-size: .875rem; font-weight: 400; }
   thead th { font-size: .875rem; color: var(--muted); font-weight: 600; vertical-align: bottom; }
   tbody th { font-weight: 600; }
   td input { width: 76px; padding: 6px 8px; }
-  .actions { display: flex; gap: 6px; }
+  .more { width: 40px; padding: 0; font-size: 1.25rem; line-height: 1; }
+  .menu { position: fixed; inset: auto; margin: 0; width: 180px; padding: 6px; }
+  .menu button { display: block; width: 100%; min-height: 44px; text-align: left; border-color: transparent; }
+  button.danger { color: var(--error); }
+  button.danger:hover:not(:disabled) { border-color: var(--error); }
+  .name { display: flex; align-items: center; gap: 6px; }
+  .name input { width: 150px; padding: 6px 8px; font-weight: 600; }
+  .card-time { display: none; }
+  .primary { padding: 8px 20px; font-weight: 600; color: var(--surface); background: var(--action); border-color: var(--action); }
+  .primary:hover:not(:disabled) { filter: brightness(1.12); }
+  .sheet-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 32px; }
+  .heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .heading h2 { margin: 0; }
+  .total-line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .badge { padding: 2px 10px; font-size: .875rem; font-weight: 600; border: 1px solid var(--curve); border-radius: 999px; color: var(--curve); }
+  .menu, dialog { color: var(--ink); background: var(--surface); border: 1px solid var(--field); border-radius: 8px; }
+  dialog { width: min(420px, calc(100vw - 32px)); padding: 20px; }
+  dialog::backdrop { background: rgb(0 0 0 / .45); }
+  dialog .choices { display: grid; gap: 8px; }
+  dialog button { min-height: 44px; white-space: normal; }
+  .button { display: inline-block; padding: 8px 16px; border: 1px solid var(--field); border-radius: 6px; text-decoration: none; }
   .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
-  .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
+  .notice { position: sticky; top: 0; z-index: 1; padding: 8px 0; background: var(--surface); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
   .error { color: var(--error); font-weight: 600; }
   .questions { margin-top: 32px; }
-  .questions ul { margin: 0; padding: 0; list-style: none; }
-  .questions li { padding: 14px 0; border-top: 1px solid var(--line); }
-  .questions li p { margin: 0 0 4px; }
+  .questions ul { margin: 0 0 16px; padding-left: 20px; }
+  .questions li { margin-bottom: 6px; max-width: 68ch; }
   [hidden] { display: none !important; }
+  #sheet { display: none; }
+  @page { margin: 12mm; }
+  @media print {
+    :root { color-scheme: light; --page: #fff; --surface: #fff; --ink: #000; --muted: #444; --line: #bbb; }
+    body { font-size: 10pt; line-height: 1.35; }
+    body > :not(#sheet) { display: none !important; }
+    #sheet { display: block; padding-right: 1mm; }
+    #sheet h1 { font-size: 17pt; margin: 0; }
+    #sheet h2 { font-size: 11pt; margin: 0 0 1mm; }
+    #sheet header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3mm; }
+    #sheet .top { display: flex; justify-content: space-between; gap: 5mm; margin-bottom: 2mm; }
+    #sheet dl { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr 1.5fr; align-content: start; gap: 5mm 4mm; margin: 0; }
+    #sheet-link { flex: none; width: 34mm; font-size: 8.5pt; text-align: center; color: var(--ink); }
+    #sheet #sheet-code svg { width: 34mm; height: 34mm; margin: 0 auto; }
+    #sheet dt { font-size: 8.5pt; color: var(--muted); }
+    #sheet dd { margin: 0; font-weight: 600; }
+    #sheet svg { display: block; width: 100%; height: auto; }
+    #sheet svg text { fill: var(--muted); font-size: 12px; }
+    #sheet svg .label { fill: var(--ink); font-weight: 600; }
+    #sheet table { margin: 2mm 0 1mm; }
+    #sheet th, #sheet td { padding: 1mm 2mm 1mm 0; border-bottom-color: #888; }
+    #sheet thead th { font-size: 8.5pt; }
+    #sheet tbody tr { height: 11mm; break-inside: avoid; }
+    #sheet.long tbody tr { height: 8mm; }
+    #sheet .notes { width: 38%; padding-left: 2mm; border-left: 1px solid #888; }
+    #sheet .small { font-size: 8.5pt; margin: 0 0 4mm; max-width: none; }
+    #sheet .boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; break-inside: avoid; }
+    #sheet .box { height: 50mm; padding: 2mm; border: 1px solid #888; }
+    #sheet.long .box { height: 38mm; }
+  }
   @media (max-width: 820px) { .layout { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+  @media screen and (max-width: 480px) {
+    .panel { padding: 16px; }
+    table, thead th, .direction { font-size: .8125rem; }
+    th, td { padding: 8px 3px; }
+  }
+  /* Too narrow for a row of input boxes: each phase becomes a card while editing. */
+  @container (max-width: 600px) {
+    .editing, .editing tbody { display: block; font-size: 1rem; }
+    .editing thead, .editing .time { display: none; }
+    .editing tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+    .editing th, .editing td { padding: 0; border: 0; }
+    .editing th { grid-area: 1 / 1 / 2 / 5; padding-right: 56px; }
+    .editing td.change { grid-area: 1 / 4 / 2 / 5; justify-self: end; }
+    .editing .name input { width: 100%; min-height: 44px; }
+    .editing td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: .8125rem; color: var(--muted); }
+    .editing td input { width: 100%; min-height: 44px; }
+    .editing td .plain { display: block; padding: 10px 0; }
+    .editing .more { width: 44px; min-height: 44px; }
+    .editing .card-time { display: inline; }
+  }
+  @container (max-width: 300px) {
+    .editing tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .editing th { grid-area: 1 / 1 / 2 / 3; }
+    .editing td.change { grid-area: 1 / 2 / 2 / 3; }
+  }
 </style>
 </head>
 <body>
 <main>
   <h1>Glass firing schedule</h1>
-  <p>Choose your glass and size to get a suggested firing schedule. You can then change every phase.</p>
+  <p>Choose your glass and size to get a suggested firing schedule. Adjust it if you need to, then take the firing sheet to the kiln.</p>
   <p class="muted">Several values are not confirmed yet. Always check the glass manufacturer's instructions before you fire.</p>
   <p id="load-error" class="error" role="alert" hidden></p>
 
@@ -110,13 +184,12 @@
           <option value="s">Slump</option>
           <option value="t">Tack fuse</option>
         </select></div>
-      <div class="field"><label for="radius">Largest radius (probably cm)</label><select id="radius"></select>
-        <a class="hint" data-ask="size">Is this right?</a></div>
+      <div class="field"><label for="size">Largest dimension (probably cm)</label><select id="size" aria-describedby="size-hint"></select>
+        <div class="hint" id="size-hint">The diameter, if the piece is round.</div></div>
       <div class="field"><label for="layers">Most layers at any point</label><select id="layers"></select></div>
       <div class="field"><label for="top">Top temperature (<span class="unit"></span>)</label>
         <input id="top" type="number" step="1" required aria-describedby="top-hint">
-        <div class="hint" id="top-hint"></div>
-        <a class="hint" data-ask="top">Is this right?</a></div>
+        <div class="hint" id="top-hint"></div></div>
       <div class="field"><label for="hold">Time at top temperature (min)</label>
         <input id="hold" type="number" min="1" max="15" step="1" value="10" required></div>
       <div class="field"><label for="room">Room temperature (<span class="unit"></span>)</label>
@@ -125,7 +198,10 @@
 
     <section class="panel" aria-labelledby="result-title">
       <h2 id="result-title">Total time</h2>
-      <p class="total" id="total" aria-live="polite"></p>
+      <div class="total-line">
+        <p class="total" id="total" aria-live="polite"></p>
+        <span class="badge" id="edited" hidden>Edited</span>
+      </div>
       <p class="error" id="invalid" role="alert" hidden></p>
       <div class="notice" id="notice" role="status" hidden>
         <span id="notice-text"></span><button type="button" id="undo">Undo</button>
@@ -133,22 +209,29 @@
 
       <div class="chart" id="chart"></div>
 
-      <h2>Phases</h2>
+      <div class="sheet-action">
+        <button type="button" class="primary" id="download">Download firing sheet</button>
+        <span class="hint">One page with room for notes. Choose “Save as PDF” or print it.</span>
+      </div>
+
+      <div class="heading">
+        <h2>Phases</h2>
+        <button type="button" id="edit">Edit phases</button>
+      </div>
       <div class="scroll">
-        <table>
+        <table id="phases">
           <thead><tr>
-            <th scope="col">Phase</th><th scope="col">From</th><th scope="col">To (<span class="unit"></span>)</th>
+            <th scope="col">Phase</th><th scope="col">From (<span class="unit"></span>)</th><th scope="col">To (<span class="unit"></span>)</th>
             <th scope="col">Rate (<span class="unit"></span>/h)</th><th scope="col">Hold (min)</th>
-            <th scope="col">Phase time</th><th scope="col">Change</th>
+            <th scope="col">Phase time</th><th scope="col" id="change-heading" hidden>Change</th>
           </tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
-      <div class="toolbar">
-        <button type="button" id="append">Add phase at end</button>
+      <div class="toolbar" id="edit-tools" hidden>
         <button type="button" id="reset">Restore calculated schedule</button>
       </div>
-      <p class="hint"><span id="speed-hint"></span> <a data-ask="cooling">Is the final cooling right?</a></p>
+      <p class="hint"><span id="speed-hint"></span></p>
     </section>
   </div>
 
@@ -156,23 +239,60 @@
     <h2 id="questions-title">Help us check the values</h2>
     <p id="questions-intro"></p>
     <ul id="question-list"></ul>
+    <a class="button" id="survey" target="_blank" rel="noopener">Answer in Google Forms</a>
   </section>
 </main>
 
+<section id="sheet" aria-hidden="true">
+  <header><h1>Firing sheet</h1><span>Printed <span id="sheet-date"></span> &nbsp; Fired on ____________________</span></header>
+  <div class="top">
+    <dl id="sheet-settings"></dl>
+    <a id="sheet-link"><span id="sheet-code"></span>Open this schedule</a>
+  </div>
+  <div id="sheet-chart"></div>
+  <table>
+    <thead><tr><th>Phase</th><th>From</th><th>To</th><th>Rate</th><th>Hold</th><th>Time</th><th class="notes">What happened</th></tr></thead>
+    <tbody id="sheet-rows"></tbody>
+  </table>
+  <p class="small"><span id="sheet-hint"></span> Several values are not confirmed. Check the glass manufacturer's instructions before you fire.</p>
+  <div class="boxes">
+    <div class="box"><h2>Result</h2></div>
+    <div class="box"><h2>Change next time</h2></div>
+  </div>
+</section>
+
+<div class="menu" id="phase-menu" popover>
+  <button type="button" id="insert-above">Insert above</button>
+  <button type="button" id="insert-below">Insert below</button>
+  <button type="button" id="remove" class="danger">Remove phase</button>
+</div>
+
+<dialog id="remove-dialog" aria-labelledby="remove-title">
+  <h2 id="remove-title"></h2>
+  <p id="remove-text"></p>
+  <div class="choices">
+    <button type="button" class="danger" id="remove-previous"></button>
+    <button type="button" class="danger" id="remove-next"></button>
+    <button type="button" id="remove-cancel" autofocus>Cancel</button>
+  </div>
+</dialog>
+
 <script type="module">
-import { ovensFor, radiiFor, topRange, defaultTop, buildPhases, computeCurve, curvePoints, FULL_SPEED } from "./curve.js";
+import { ovensFor, sizesFor, topRange, defaultTop, buildPhases, computeCurve, curvePoints, sameSchedule, FULL_SPEED } from "./curve.js";
+import { encodeSchedule, decodeSchedule, LIMITS, MAX_NAME, MAX_PHASES } from "./link.js";
+import qrcode from "./qrcode.js";
 
 // Prefilled Google Forms link. See survey-questions.md.
-const SURVEY_LINK = "https://docs.google.com/forms/d/e/1FAIpQLSeJqGpO78PGBLLaOsyCjS92ejH8LDd_xH4RyLkTbb-gEGk1Ag/viewform?usp=pp_url&entry.1640627767=QUESTION&entry.1676863195=SETTINGS&entry.1047528282=CURVE";
+const SURVEY_LINK = "https://docs.google.com/forms/d/e/1FAIpQLSeJqGpO78PGBLLaOsyCjS92ejH8LDd_xH4RyLkTbb-gEGk1Ag/viewform?usp=pp_url&entry.1676863195=SETTINGS&entry.1047528282=CURVE";
 
 // Functions, because the temperatures follow the chosen unit.
-const QUESTIONS = {
-  size: () => "Is the size a radius or a diameter, and is it in centimetres?",
-  top: () => "Is the top temperature right for this glass and firing type?",
-  tack: () => `Are the tack fuse temperatures too low? For float glass it is ${temp(660)}, below the whole slump range (${tempRange([670, 820])}).`,
-  cooling: () => `Should the kiln cool at ${rateText(20)} all the way to room temperature? That often takes about 22 hours.`,
-  other: () => "Have you found anything else that is wrong?",
-};
+const QUESTIONS = [
+  () => "Is the size in centimetres?",
+  () => "Is the top temperature right for this glass and firing type?",
+  () => `Are the tack fuse temperatures too low? For float glass it is ${temp(660)}, below the whole slump range (${tempRange([670, 820])}).`,
+  () => `Should the kiln cool at ${rateText(20)} all the way to room temperature? That often takes about 22 hours.`,
+  () => "Have you found anything else that is wrong?",
+];
 
 const OVENS = { t: "Top-heated", s: "Side-heated" };
 const GLASS_NAMES = { "Floatglas 85": "Float glass 85", "Spektrum 96": "Spectrum 96" };
@@ -181,9 +301,11 @@ const $ = (id) => document.getElementById(id);
 const form = $("settings");
 
 let data;
-let phases = [];     // only what can be edited: { name, rate, endTemp, hold }
+let phases = [];     // only what can be edited: { name, rate, endTemp, hold }, and custom: true if the user added it
 let settings;        // last valid settings
-let edited = false;
+let edited = false;   // whether the phases differ from the calculated ones; update() works it out
+let outdated = false; // whether they differ only because the tables have changed since the link was made
+let editing = false;  // whether the phase table shows its input boxes
 let undoState = null;
 let curve;
 let activePhase = null;
@@ -207,7 +329,6 @@ const rateText = (c) => `${rates.show(c)} °${unit}/h`;
 
 // Exact °C behind the two temperature fields, so rounding in °F never adds up.
 const exact = { top: 0, room: 20 };
-const LIMITS = { top: [550, 900], room: [10, 30] };
 
 function showTemperatureFields() {
   for (const id of ["top", "room"]) {
@@ -249,7 +370,7 @@ const currentGlass = () => data.Glassorter[$("glass").value];
 function syncOptions() {
   const glass = currentGlass();
   setOptions($("oven"), ovensFor(data, glass).map((o) => [o, OVENS[o]]), $("oven").value);
-  setOptions($("radius"), radiiFor(data, glass).map((r) => [r, r]), $("radius").value || 20);
+  setOptions($("size"), sizesFor(data, glass).map((r) => [r, r]), $("size").value || 20);
 }
 
 function showTopHint() {
@@ -264,7 +385,7 @@ const readSettings = () => ({
   glass: currentGlass(),
   oven: $("oven").value,
   firing: $("firing").value,
-  radius: Number($("radius").value),
+  size: Number($("size").value),
   layers: Number($("layers").value),
   top: exact.top,
   hold: Number($("hold").value),
@@ -274,7 +395,7 @@ const readSettings = () => ({
 function writeSettings(s) {
   $("glass").value = s.glassIndex;
   syncOptions();
-  for (const key of ["oven", "firing", "radius", "layers", "hold"]) $(key).value = s[key];
+  for (const key of ["oven", "firing", "size", "layers", "hold"]) $(key).value = s[key];
   exact.top = s.top;
   exact.room = s.room;
   showTemperatureFields();
@@ -284,7 +405,7 @@ function writeSettings(s) {
 function rebuild() {
   settings = readSettings();
   phases = buildPhases(data, settings);
-  edited = false;
+  outdated = false;
   renderRows();
 }
 
@@ -307,11 +428,12 @@ form.addEventListener("input", (e) => {
 
 /* ---------- undo ---------- */
 
-const snapshot = () => ({ settings, phases: phases.map((p) => ({ ...p })), edited });
+const snapshot = () => ({ settings, phases: phases.map((p) => ({ ...p })), outdated });
 
 function offerUndo(text, state) {
   undoState = state;
   $("notice-text").textContent = text;
+  $("undo").hidden = !state;
   $("notice").hidden = false;
 }
 function clearUndo() {
@@ -319,12 +441,12 @@ function clearUndo() {
   $("notice").hidden = true;
 }
 $("undo").addEventListener("click", () => {
-  ({ settings, phases, edited } = undoState);
+  ({ settings, phases, outdated } = undoState);
   writeSettings(settings);
   checkInputs(form);
   clearUndo();
   renderRows();
-  $("append").focus();
+  $("edit").focus();
 });
 
 /* ---------- validation ---------- */
@@ -340,6 +462,7 @@ function checkInputs(scope) {
     $("invalid").textContent =
       `${name}: enter a whole number from ${bad.min} to ${bad.max}. The curve shows the last valid values.`;
   }
+  $("download").disabled = Boolean(bad); // never print a sheet that differs from the fields
   return !scope.querySelector('[aria-invalid="true"]');
 }
 
@@ -357,30 +480,84 @@ const el = (tag, props = {}, ...children) => {
   return node;
 };
 
-function renderRows() {
-  $("rows").replaceChildren(...phases.map((phase, i) => {
-    const inputs = editableFields().map(({ key, label, as, min, max }) => {
-      const input = el("input", { type: "number", min, max, step: 1, required: true, value: as.show(phase[key]) });
-      input.setAttribute("aria-label", `Phase ${i + 1}, ${label}`);
-      input.addEventListener("input", () => {
-        const valid = checkInputs(row);
-        if (!input.checkValidity()) return;
-        phase[key] = as.read(Number(input.value));
-        edited = true;
-        clearUndo();
-        if (valid) update();
-      });
-      return el("td", {}, input);
-    });
-    const insert = el("button", { type: "button", textContent: "Insert before", onclick: () => insertPhase(i) });
-    insert.setAttribute("aria-label", `Insert before phase ${i + 1}`);
-    const remove = el("button", { type: "button", textContent: "Remove", disabled: phases.length === 1, onclick: () => removePhase(i) });
-    remove.setAttribute("aria-label", `Remove phase ${i + 1}`);
+// Two phases share the temperature where they meet: one phase's "To" is the next one's "From".
+function setEndTemp(index, celsius, source) {
+  phases[index].endTemp = celsius;
+  const twins = [
+    $("rows").rows[index].querySelector('[data-key="endTemp"]'),
+    $("rows").rows[index + 1]?.querySelector('[data-key="startTemp"]'),
+  ];
+  for (const twin of twins) if (twin && twin !== source) twin.value = degrees.show(celsius);
+}
 
-    const name = el("th", { textContent: `${i + 1}. ${phase.name}` });
+function numberInput(i, { key, label, as, min, max }, value, change) {
+  const input = el("input", { type: "number", inputMode: "numeric", min, max, step: 1, required: true, value: as.show(value) });
+  input.dataset.key = key;
+  input.setAttribute("aria-label", `Phase ${i + 1}, ${label}`);
+  input.addEventListener("input", () => {
+    if (input.checkValidity()) {
+      change(as.read(Number(input.value)), input);
+      outdated = false;
+      clearUndo();
+    }
+    if (checkInputs($("rows"))) update();
+  });
+  return input;
+}
+
+const NEW_NAME = "Your phase";
+
+// Only phases the user has added can be renamed.
+function nameInput(phase, i) {
+  const input = el("input", { type: "text", maxLength: MAX_NAME, value: phase.name, placeholder: NEW_NAME });
+  input.setAttribute("aria-label", `Phase ${i + 1}, name`);
+  input.addEventListener("input", () => {
+    phase.name = input.value.trim() || NEW_NAME;
+    outdated = false;
+    update();
+    clearUndo();
+  });
+  return el("span", { className: "name" }, `${i + 1}.`, input);
+}
+
+function editCells(phase, i) {
+  const [endTemp, ...others] = editableFields();
+  // The first phase starts at room temperature, which is changed in the settings.
+  const from = i === 0 ? el("span", { className: "plain", textContent: degrees.show(settings.room) })
+    : numberInput(i, { ...endTemp, key: "startTemp", label: "start temperature" }, phases[i - 1].endTemp,
+      (value, source) => setEndTemp(i - 1, value, source));
+  const to = numberInput(i, endTemp, phase.endTemp, (value, source) => setEndTemp(i, value, source));
+  const inputs = others.map((field) => numberInput(i, field, phase[field.key], (value) => { phase[field.key] = value; }));
+
+  const more = el("button", { type: "button", className: "more", textContent: "⋯", onclick: () => placeMenu(more, i) });
+  more.popoverTargetElement = $("phase-menu");
+  more.setAttribute("aria-label", `Insert or remove at phase ${i + 1}`);
+  return { values: [from, to, ...inputs], more };
+}
+
+const readCells = (phase, i) => ({
+  values: [
+    degrees.show(i === 0 ? settings.room : phases[i - 1].endTemp),
+    degrees.show(phase.endTemp), rates.show(phase.rate), phase.hold,
+  ],
+});
+
+function renderRows() {
+  $("edit").textContent = editing ? "Done" : "Edit phases";
+  $("edit-tools").hidden = $("change-heading").hidden = !editing;
+  $("phases").classList.toggle("editing", editing);
+  const labels = [`From (°${unit})`, `To (°${unit})`, `Rate (°${unit}/h)`, "Hold (min)"];
+  $("rows").replaceChildren(...phases.map((phase, i) => {
+    const { values, more } = editing ? editCells(phase, i) : readCells(phase, i);
+    const name = el("th", {}, editing && phase.custom ? nameInput(phase, i) : `${i + 1}. ${phase.name}`, el("span", { className: "direction" },
+      el("span", { className: "arrow" }), el("span", { className: "card-time" })));
     name.scope = "row";
-    const row = el("tr", {}, name, el("td", { className: "from" }), ...inputs,
-      el("td", { className: "time" }), el("td", {}, el("div", { className: "actions" }, insert, remove)));
+    const row = el("tr", {}, name, ...values.map((cell, k) => {
+        const td = el("td", {}, cell);
+        td.dataset.label = labels[k];
+        return td;
+      }),
+      el("td", { className: "time" }), ...(more ? [el("td", { className: "change" }, more)] : []));
     const activate = (index) => () => { activePhase = index; drawChart(); };
     row.addEventListener("pointerenter", activate(i));
     row.addEventListener("pointerleave", activate(null));
@@ -393,26 +570,85 @@ function renderRows() {
   update();
 }
 
+$("edit").addEventListener("click", () => {
+  editing = !editing;
+  renderRows();
+});
+
+/* ---------- adding and removing phases ---------- */
+
+let menuPhase = 0;
+let menuButton = null;
+let menuTop = 0;
+
+function placeMenu(button, index) {
+  menuPhase = index;
+  $("remove").disabled = phases.length === 1;
+  $("insert-above").disabled = $("insert-below").disabled = phases.length >= MAX_PHASES;
+  const box = button.getBoundingClientRect();
+  menuButton = button;
+  menuTop = box.top;
+  const width = 180, height = 150;
+  const below = box.bottom + 4 + height < window.innerHeight;
+  $("phase-menu").style.left = `${Math.max(8, box.right - width)}px`;
+  $("phase-menu").style.top = `${below ? box.bottom + 4 : Math.max(8, box.top - 4 - height)}px`;
+}
+
+for (const [id, action] of [
+  ["insert-above", () => insertPhase(menuPhase)],
+  ["insert-below", () => insertPhase(menuPhase + 1)],
+  ["remove", () => askRemove(menuPhase)],
+]) {
+  $(id).addEventListener("click", () => { $("phase-menu").hidePopover(); action(); });
+}
+// The menu has a fixed position, so close it rather than let it drift from its row.
+document.addEventListener("scroll", () => {
+  const moved = menuButton && Math.abs(menuButton.getBoundingClientRect().top - menuTop) > 4;
+  if (moved && $("phase-menu").matches(":popover-open")) $("phase-menu").hidePopover();
+}, true);
+
 function insertPhase(index) {
   const startTemp = index === 0 ? settings.room : phases[index - 1].endTemp;
   // A new phase starts as a plain hold, so the curve around it keeps its shape.
-  phases.splice(index, 0, { name: "Your phase", rate: 100, endTemp: startTemp, hold: 10 });
-  edited = true;
+  phases.splice(index, 0, { name: NEW_NAME, custom: true, rate: 100, endTemp: startTemp, hold: 10 });
+  outdated = false;
   clearUndo();
   renderRows();
-  $("rows").rows[index].querySelector("input").focus();
+  $("rows").rows[index].querySelector("input").select();
 }
 
-function removePhase(index) {
+function askRemove(index) {
+  const previous = phases[index - 1], next = phases[index + 1];
+  // Only ask where the neighbours should meet if it makes a difference.
+  const choice = previous && next && degrees.show(previous.endTemp) !== degrees.show(phases[index].endTemp);
+  const confirm = (button, text, meetAt) => {
+    button.textContent = text;
+    button.onclick = () => { $("remove-dialog").close(); removePhase(index, meetAt); };
+  };
+
+  $("remove-title").textContent = `Remove phase ${index + 1}, ${phases[index].name}?`;
+  $("remove-text").hidden = $("remove-next").hidden = !choice;
+  if (choice) {
+    $("remove-text").textContent = `Choose the temperature where phases ${index} and ${index + 2} should meet.`;
+    confirm($("remove-previous"), `Remove, meet at ${temp(previous.endTemp)} (end of phase ${index})`);
+    confirm($("remove-next"), `Remove, meet at ${temp(phases[index].endTemp)} (start of phase ${index + 2})`, phases[index].endTemp);
+  } else {
+    confirm($("remove-previous"), "Remove phase");
+  }
+  $("remove-dialog").showModal();
+}
+$("remove-cancel").addEventListener("click", () => $("remove-dialog").close());
+
+function removePhase(index, meetAt) {
   const before = snapshot();
+  if (meetAt !== undefined) phases[index - 1].endTemp = meetAt;
   phases.splice(index, 1);
-  edited = true;
+  outdated = false;
   renderRows();
   offerUndo(`Phase ${index + 1} was removed.`, before);
   $("undo").focus();
 }
 
-$("append").addEventListener("click", () => insertPhase(phases.length));
 $("reset").addEventListener("click", () => {
   const before = snapshot();
   writeSettings(settings);
@@ -423,16 +659,21 @@ $("reset").addEventListener("click", () => {
 
 function update() {
   curve = computeCurve(settings.room, phases);
+  edited = !sameSchedule(phases, buildPhases(data, settings));
   $("total").textContent = formatTime(curve.totalTime);
   $("reset").disabled = !edited;
+  $("edited").hidden = !edited;
+  $("edited").textContent = outdated ? "Older calculation" : "Edited";
   curve.steps.forEach((s, i) => {
     const row = $("rows").rows[i];
     const arrow = s.direction > 0 ? "↑ heating" : s.direction < 0 ? "↓ cooling" : "→ holding";
-    row.querySelector(".from").replaceChildren(temp(s.startTemp), el("span", { textContent: arrow }));
+    row.querySelector(".arrow").textContent = arrow;
+    row.querySelector(".card-time").textContent = ` · ${formatTime(s.time)}`;
     row.querySelector(".time").textContent = formatTime(s.time);
   });
   drawChart();
-  updateSurveyLinks();
+  $("survey").href = surveyUrl();
+  saveLink();
 }
 
 /* ---------- chart ---------- */
@@ -452,20 +693,48 @@ chart.append(svg, tip);
 let scale;
 
 function drawChart() {
-  const width = chart.clientWidth, height = 320;
-  if (!width || !curve) return;
-  const m = { left: 44, right: 16, top: 28, bottom: 40 };
+  if (!chart.clientWidth || !curve) return;
+  scale = plot(svg, chart.clientWidth, 320, activePhase);
+  hover.replaceChildren();
+  tip.hidden = true;
+  svg.append(hover);
+}
+
+// The time axis gives every phase a readable width, so a 22 h cooling doesn't hide a 27 min heating.
+// Half the width is split equally, half follows the square root of the time.
+function phaseScale(steps) {
+  const timed = steps.filter((s) => s.time > 0);
+  const roots = timed.reduce((sum, s) => sum + Math.sqrt(s.time), 0);
+  let start = 0;
+  const parts = timed.map((s) => {
+    const part = { s, start, share: 0.5 / timed.length + (0.5 * Math.sqrt(s.time)) / roots };
+    start += part.share;
+    return part;
+  });
+  return {
+    toShare(time) {
+      const part = parts.find(({ s }) => time <= s.endTime) ?? parts.at(-1);
+      return part ? part.start + part.share * ((time - part.s.startTime) / part.s.time) : 0;
+    },
+    toTime(share) {
+      const part = parts.find((p) => share <= p.start + p.share) ?? parts.at(-1);
+      return part ? part.s.startTime + part.s.time * ((share - part.start) / part.share) : 0;
+    },
+  };
+}
+
+// Draws the curve into any svg element and returns the scale it used.
+function plot(svg, width, height, activePhase = null) {
+  const m = { left: 44, right: 20, top: 28, bottom: 40 };
   const points = curvePoints(settings.room, curve.steps);
-  const total = Math.max(curve.totalTime, 1);
   const peak = Math.max(...points.map((p) => p[1]));
   const tick = unit === "F" ? 400 : 200;
   const yMax = Math.max(tick, Math.ceil(degrees.show(peak) / tick) * tick);
-  const x = (t) => m.left + (t / total) * (width - m.left - m.right);
+  const time = phaseScale(curve.steps);
+  const x = (t) => m.left + time.toShare(t) * (width - m.left - m.right);
   const yShown = (value) => height - m.bottom - (value / yMax) * (height - m.top - m.bottom);
   const y = (c) => yShown(unit === "F" ? c * 1.8 + 32 : c);
   const path = (list) => list.map(([t, c]) => `${x(t).toFixed(1)},${y(c).toFixed(1)}`).join(" ");
-  scale = { x, y, m, width, height, total };
-
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   svg.setAttribute("aria-label",
     `Firing curve with ${curve.steps.length} phases, peak ${temp(peak)}, total time ${formatTime(curve.totalTime)}. All values are in the table below.`);
@@ -475,13 +744,19 @@ function drawChart() {
     parts.push(svgEl("text", { x: m.left - 8, y: yShown(value) + 4, "text-anchor": "end" }, value));
   }
   parts.push(svgEl("text", { x: 4, y: 12 }, `°${unit}`));
-  const hours = total / 60;
-  const maxTicks = Math.max(2, Math.floor((width - m.left) / 60));
-  const step = [0.25, 0.5, 1, 2, 4, 6, 12, 24, 48].find((s) => hours / s <= maxTicks) ?? Math.ceil(hours / maxTicks);
-  for (let h = 0; h <= hours; h += step) {
-    parts.push(svgEl("text", { x: x(h * 60), y: height - m.bottom + 18, "text-anchor": "middle" }, h));
+  const clock = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+  let lastLabel = -Infinity;
+  for (const [i, s] of [{ endTime: 0 }, ...curve.steps].entries()) {
+    const end = x(s.endTime);
+    parts.push(svgEl("line", { class: "grid", x1: end, x2: end, y1: m.top, y2: height - m.bottom }));
+    if (s.time > 0) parts.push(svgEl("text", { class: "label", x: (x(s.startTime) + end) / 2, y: 11, "text-anchor": "middle" }, i));
+    // Leave out labels that would overlap, but always keep the last one.
+    const crowded = end - lastLabel < 34 || (i < curve.steps.length && x(curve.totalTime) - end < 36);
+    if (crowded && i < curve.steps.length) continue;
+    parts.push(svgEl("text", { x: end, y: height - m.bottom + 18, "text-anchor": "middle" }, clock(s.endTime)));
+    lastLabel = end;
   }
-  parts.push(svgEl("text", { x: width - m.right, y: height - 4, "text-anchor": "end" }, "Time (hours)"));
+  parts.push(svgEl("text", { x: width - m.right, y: height - 4, "text-anchor": "end" }, "Hours and minutes from the start (not to scale)"));
 
   if (activePhase !== null && curve.steps[activePhase]) {
     const s = curve.steps[activePhase];
@@ -493,9 +768,8 @@ function drawChart() {
   const [peakTime] = points.find((p) => p[1] === peak);
   const nearEdge = x(peakTime) > width - 70;
   parts.push(svgEl("text", { class: "label", x: x(peakTime) + (nearEdge ? -4 : 0), y: y(peak) - 10, "text-anchor": nearEdge ? "end" : "start" }, temp(peak)));
-  hover.replaceChildren();
-  tip.hidden = true;
-  svg.replaceChildren(...parts, hover);
+  svg.replaceChildren(...parts);
+  return { x, y, m, width, height, time };
 }
 
 let cursor = 0;
@@ -516,8 +790,8 @@ function showAt(time) {
 }
 const hideCursor = () => { hover.replaceChildren(); tip.hidden = true; };
 const pointerTime = (e) => {
-  const { m, width, total } = scale;
-  return ((e.clientX - svg.getBoundingClientRect().left - m.left) / (width - m.left - m.right)) * total;
+  const { m, width, time } = scale;
+  return time.toTime((e.clientX - svg.getBoundingClientRect().left - m.left) / (width - m.left - m.right));
 };
 svg.addEventListener("pointermove", (e) => showAt(pointerTime(e)));
 svg.addEventListener("pointerdown", (e) => showAt(pointerTime(e)));
@@ -533,16 +807,116 @@ svg.addEventListener("keydown", (e) => {
 });
 new ResizeObserver(drawChart).observe(chart);
 
+/* ---------- firing sheet ---------- */
+
+// The link's QR code, so a printed sheet can be scanned back into the page.
+// Returns null if the link is too long for a code that can be scanned at the size it is printed.
+const MAX_MODULES = 97;
+function drawCode(url) {
+  const code = qrcode(0, "L");
+  try {
+    code.addData(url);
+    code.make();
+  } catch { return null; }
+  const n = code.getModuleCount(), quiet = 2;
+  if (n > MAX_MODULES) return null;
+  let d = "";
+  for (let row = 0; row < n; row++) {
+    for (let col = 0; col < n; col++) if (code.isDark(row, col)) d += `M${col + quiet} ${row + quiet}h1v1h-1z`;
+  }
+  const svg = svgEl("svg", { viewBox: `0 0 ${n + 2 * quiet} ${n + 2 * quiet}`, "shape-rendering": "crispEdges" });
+  svg.append(svgEl("path", { d, fill: "#000" }));
+  return svg;
+}
+
+const firingName = () => $("firing").selectedOptions[0].text;
+
+function renderSheet() {
+  const s = settings;
+  const facts = [
+    ["Glass", glassName(s.glass)], ["Kiln", OVENS[s.oven]], ["Firing type", firingName()],
+    ["Largest dimension", `${s.size} (probably cm)`], ["Most layers", s.layers],
+    ["Room temperature", temp(s.room)], ["Total time", formatTime(curve.totalTime)],
+    ["Schedule", outdated ? "Older calculation" : edited ? "Edited by hand" : "As calculated"],
+  ];
+  $("sheet-date").textContent = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  $("sheet-settings").replaceChildren(...facts.map(([name, value]) =>
+    el("div", {}, el("dt", { textContent: name }), el("dd", { textContent: value }))));
+  const drawing = svgEl("svg", {});
+  plot(drawing, 700, 250);
+  $("sheet-chart").replaceChildren(drawing);
+  const link = scheduleLink();
+  $("sheet-link").hidden = !link;
+  if (link) {
+    $("sheet-link").href = link;
+    $("sheet-code").replaceChildren(drawCode(link) ?? "");
+  }
+  $("sheet-rows").replaceChildren(...curve.steps.map((p, i) => el("tr", {},
+    el("th", { textContent: `${i + 1}. ${p.name}` }),
+    ...[temp(p.startTemp), temp(p.endTemp), rateText(p.rate), `${p.hold} min`, formatTime(p.time)]
+      .map((text) => el("td", { textContent: text })),
+    el("td", { className: "notes" }))));
+  $("sheet").classList.toggle("long", curve.steps.length > 6);
+  $("sheet-hint").textContent = $("speed-hint").textContent;
+}
+
+// Also covers printing from the browser's own menu. The title becomes the PDF's file name.
+const pageTitle = document.title;
+window.addEventListener("beforeprint", () => {
+  renderSheet();
+  const now = new Date();
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+  document.title = `Firing sheet ${day} ${glassName(settings.glass)} ${firingName().toLowerCase()}`;
+});
+window.addEventListener("afterprint", () => { document.title = pageTitle; });
+$("download").addEventListener("click", () => window.print());
+
+/* ---------- link ---------- */
+
+const linkText = () => encodeSchedule(data, { settings, phases, edited: edited && !outdated, unit });
+// A file opened from disk has no address that works anywhere else.
+const scheduleLink = () => (location.protocol.startsWith("http") ? `${location.href.split("#")[0]}#${linkText()}` : null);
+
+// Keeps the address up to date, so a reload or a bookmark brings back the same schedule.
+let linkTimer = null;
+let started = false;   // the address stays clean until something is changed
+function saveLink() {
+  if (!started) return;
+  clearTimeout(linkTimer);
+  const hash = `#${linkText()}`;
+  try { history.replaceState(null, "", hash); } catch { /* checked below */ }
+  // Browsers refuse many changes in a short time, for example while an arrow key is held down. Then try again.
+  if (location.hash !== hash) linkTimer = setTimeout(saveLink, 1000);
+}
+
+// Returns false if there is no schedule to open in the address.
+function openLink() {
+  const text = location.hash.slice(1);
+  if (!text) return false;
+  const saved = decodeSchedule(data, text);
+  if (!saved) {
+    offerUndo("The schedule in the link could not be read, so this is a calculated one.", null);
+    return false;
+  }
+  ({ settings, phases, outdated, unit } = saved);
+  writeSettings(settings);
+  showUnit();
+  checkInputs(form);
+  clearUndo();
+  renderRows();
+  if (outdated) offerUndo("The calculation has changed since this link was made. You see the schedule from the link.", null);
+  return true;
+}
+window.addEventListener("hashchange", () => { clearTimeout(linkTimer); openLink(); });
+
 /* ---------- survey ---------- */
 
-function surveyUrl(id) {
+function surveyUrl() {
   const s = settings;
-  const firing = $("firing").selectedOptions[0].text;
   const answers = {
-    QUESTION: `${id}: ${QUESTIONS[id]()}`,
-    SETTINGS: `${glassName(s.glass)}, ${OVENS[s.oven].toLowerCase()} kiln, ${firing.toLowerCase()}, radius ${s.radius}, ` +
+    SETTINGS: `${glassName(s.glass)}, ${OVENS[s.oven].toLowerCase()} kiln, ${firingName().toLowerCase()}, largest dimension ${s.size}, ` +
       `${s.layers} ${s.layers === 1 ? "layer" : "layers"}, top ${temp(s.top)} for ${s.hold} min, room ${temp(s.room)}`,
-    CURVE: (edited ? "Changed by the user: " : "Calculated: ") +
+    CURVE: (outdated ? "From an older calculation: " : edited ? "Changed by the user: " : "Calculated: ") +
       curve.steps.map((p, i) => `${i + 1}) ${temp(p.startTemp)} → ${temp(p.endTemp)}, ${rateText(p.rate)}, hold ${p.hold} min`).join("; "),
   };
   const url = new URL(SURVEY_LINK);
@@ -553,25 +927,8 @@ function surveyUrl(id) {
 }
 
 function renderQuestions() {
-  $("questions-intro").textContent = SURVEY_LINK
-    ? "We are unsure about these points. Answers open in Google Forms with your current settings filled in. We review every answer before anything in the tool changes."
-    : "We are unsure about these points. The answer form is not open yet.";
-  $("question-list").replaceChildren(...Object.entries(QUESTIONS).map(([id, question]) => {
-    const link = el("a", { textContent: id === "other" ? "Tell us" : "Answer" });
-    link.dataset.ask = id;
-    link.setAttribute("aria-label", `${link.textContent}: ${question()}`);
-    return el("li", {}, el("p", { textContent: question() }), link);
-  }));
-  for (const link of document.querySelectorAll("[data-ask]")) {
-    link.hidden = !SURVEY_LINK;
-    link.target = "_blank";
-    link.rel = "noopener";
-  }
-}
-
-function updateSurveyLinks() {
-  if (!SURVEY_LINK) return;
-  for (const link of document.querySelectorAll("[data-ask]")) link.href = surveyUrl(link.dataset.ask);
+  $("questions-intro").textContent = "Tried this schedule? Tell us how it went. We are especially unsure about the points below. The form opens with your current settings filled in. We review every answer before anything in the tool changes.";
+  $("question-list").replaceChildren(...QUESTIONS.map((question) => el("li", { textContent: question() })));
 }
 
 /* ---------- start ---------- */
@@ -593,7 +950,8 @@ exact.top = defaultTop(currentGlass(), $("firing").value);
 $("app").hidden = false;
 $("questions").hidden = false;
 showUnit();
-rebuild();
+if (!openLink()) rebuild();
+started = true;
 </script>
 </body>
 </html>
