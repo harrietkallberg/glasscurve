@@ -113,7 +113,10 @@
     #sheet h1 { font-size: 17pt; margin: 0; }
     #sheet h2 { font-size: 11pt; margin: 0 0 1mm; }
     #sheet header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3mm; }
-    #sheet dl { display: grid; grid-template-columns: 1fr 1fr 1fr 1.4fr; gap: 2mm 4mm; margin: 0 0 3mm; }
+    #sheet .top { display: flex; justify-content: space-between; gap: 5mm; margin-bottom: 2mm; }
+    #sheet dl { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr 1.5fr; align-content: start; gap: 5mm 4mm; margin: 0; }
+    #sheet-link { flex: none; width: 34mm; font-size: 8.5pt; text-align: center; color: var(--ink); }
+    #sheet #sheet-code svg { width: 34mm; height: 34mm; margin: 0 auto; }
     #sheet dt { font-size: 8.5pt; color: var(--muted); }
     #sheet dd { margin: 0; font-weight: 600; }
     #sheet svg { display: block; width: 100%; height: auto; }
@@ -127,8 +130,8 @@
     #sheet .notes { width: 38%; padding-left: 2mm; border-left: 1px solid #888; }
     #sheet .small { font-size: 8.5pt; margin: 0 0 4mm; max-width: none; }
     #sheet .boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; break-inside: avoid; }
-    #sheet .box { height: 60mm; padding: 2mm; border: 1px solid #888; }
-    #sheet.long .box { height: 42mm; }
+    #sheet .box { height: 50mm; padding: 2mm; border: 1px solid #888; }
+    #sheet.long .box { height: 38mm; }
   }
   @media (max-width: 820px) { .layout { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
   @media screen and (max-width: 480px) {
@@ -242,7 +245,10 @@
 
 <section id="sheet" aria-hidden="true">
   <header><h1>Firing sheet</h1><span>Printed <span id="sheet-date"></span> &nbsp; Fired on ____________________</span></header>
-  <dl id="sheet-settings"></dl>
+  <div class="top">
+    <dl id="sheet-settings"></dl>
+    <a id="sheet-link"><span id="sheet-code"></span>Open this schedule</a>
+  </div>
   <div id="sheet-chart"></div>
   <table>
     <thead><tr><th>Phase</th><th>From</th><th>To</th><th>Rate</th><th>Hold</th><th>Time</th><th class="notes">What happened</th></tr></thead>
@@ -273,6 +279,8 @@
 
 <script type="module">
 import { ovensFor, sizesFor, topRange, defaultTop, buildPhases, computeCurve, curvePoints, FULL_SPEED } from "./curve.js";
+import { encodeSchedule, decodeSchedule, LIMITS, MAX_NAME } from "./link.js";
+import qrcode from "./qrcode.js";
 
 // Prefilled Google Forms link. See survey-questions.md.
 const SURVEY_LINK = "https://docs.google.com/forms/d/e/1FAIpQLSeJqGpO78PGBLLaOsyCjS92ejH8LDd_xH4RyLkTbb-gEGk1Ag/viewform?usp=pp_url&entry.1676863195=SETTINGS&entry.1047528282=CURVE";
@@ -320,7 +328,6 @@ const rateText = (c) => `${rates.show(c)} °${unit}/h`;
 
 // Exact °C behind the two temperature fields, so rounding in °F never adds up.
 const exact = { top: 0, room: 20 };
-const LIMITS = { top: [550, 900], room: [10, 30] };
 
 function showTemperatureFields() {
   for (const id of ["top", "room"]) {
@@ -425,6 +432,7 @@ const snapshot = () => ({ settings, phases: phases.map((p) => ({ ...p })), edite
 function offerUndo(text, state) {
   undoState = state;
   $("notice-text").textContent = text;
+  $("undo").hidden = !state;
   $("notice").hidden = false;
 }
 function clearUndo() {
@@ -500,10 +508,12 @@ const NEW_NAME = "Your phase";
 
 // Only phases the user has added can be renamed.
 function nameInput(phase, i) {
-  const input = el("input", { type: "text", maxLength: 40, value: phase.name, placeholder: NEW_NAME });
+  const input = el("input", { type: "text", maxLength: MAX_NAME, value: phase.name, placeholder: NEW_NAME });
   input.setAttribute("aria-label", `Phase ${i + 1}, name`);
   input.addEventListener("input", () => {
     phase.name = input.value.trim() || NEW_NAME;
+    edited = true;
+    saveLink();
     clearUndo();
   });
   return el("span", { className: "name" }, `${i + 1}.`, input);
@@ -659,6 +669,7 @@ function update() {
   });
   drawChart();
   $("survey").href = surveyUrl();
+  saveLink();
 }
 
 /* ---------- chart ---------- */
@@ -679,14 +690,14 @@ let scale;
 
 function drawChart() {
   if (!chart.clientWidth || !curve) return;
-  scale = plot(svg, chart.clientWidth, 320, { activePhase });
+  scale = plot(svg, chart.clientWidth, 320, activePhase);
   hover.replaceChildren();
   tip.hidden = true;
   svg.append(hover);
 }
 
-// Shares of the width per phase, so a 22 h cooling doesn't hide a 27 min heating.
-// Half is split equally, half follows the square root of the time.
+// The time axis gives every phase a readable width, so a 22 h cooling doesn't hide a 27 min heating.
+// Half the width is split equally, half follows the square root of the time.
 function phaseScale(steps) {
   const timed = steps.filter((s) => s.time > 0);
   const roots = timed.reduce((sum, s) => sum + Math.sqrt(s.time), 0);
@@ -696,23 +707,27 @@ function phaseScale(steps) {
     start += part.share;
     return part;
   });
-  return (t) => {
-    const part = parts.find(({ s }) => t <= s.endTime) ?? parts.at(-1);
-    return part ? part.start + part.share * ((t - part.s.startTime) / part.s.time) : 0;
+  return {
+    toShare(time) {
+      const part = parts.find(({ s }) => time <= s.endTime) ?? parts.at(-1);
+      return part ? part.start + part.share * ((time - part.s.startTime) / part.s.time) : 0;
+    },
+    toTime(share) {
+      const part = parts.find((p) => share <= p.start + p.share) ?? parts.at(-1);
+      return part ? part.s.startTime + part.s.time * ((share - part.start) / part.share) : 0;
+    },
   };
 }
 
 // Draws the curve into any svg element and returns the scale it used.
-// byPhase is for the firing sheet: the time axis is not linear, but shows when each phase ends.
-function plot(svg, width, height, { activePhase = null, byPhase = false } = {}) {
-  const m = { left: 44, right: 16, top: 28, bottom: 40 };
+function plot(svg, width, height, activePhase = null) {
+  const m = { left: 44, right: 20, top: 28, bottom: 40 };
   const points = curvePoints(settings.room, curve.steps);
-  const total = Math.max(curve.totalTime, 1);
   const peak = Math.max(...points.map((p) => p[1]));
   const tick = unit === "F" ? 400 : 200;
   const yMax = Math.max(tick, Math.ceil(degrees.show(peak) / tick) * tick);
-  const share = byPhase ? phaseScale(curve.steps) : (t) => t / total;
-  const x = (t) => m.left + share(t) * (width - m.left - m.right);
+  const time = phaseScale(curve.steps);
+  const x = (t) => m.left + time.toShare(t) * (width - m.left - m.right);
   const yShown = (value) => height - m.bottom - (value / yMax) * (height - m.top - m.bottom);
   const y = (c) => yShown(unit === "F" ? c * 1.8 + 32 : c);
   const path = (list) => list.map(([t, c]) => `${x(t).toFixed(1)},${y(c).toFixed(1)}`).join(" ");
@@ -725,27 +740,19 @@ function plot(svg, width, height, { activePhase = null, byPhase = false } = {}) 
     parts.push(svgEl("text", { x: m.left - 8, y: yShown(value) + 4, "text-anchor": "end" }, value));
   }
   parts.push(svgEl("text", { x: 4, y: 12 }, `°${unit}`));
-  if (byPhase) {
-    const clock = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
-    let lastLabel = -Infinity;
-    for (const [i, s] of [{ endTime: 0 }, ...curve.steps].entries()) {
-      const end = x(s.endTime);
-      parts.push(svgEl("line", { class: "grid", x1: end, x2: end, y1: m.top, y2: height - m.bottom }));
-      if (s.time > 0) parts.push(svgEl("text", { class: "label", x: (x(s.startTime) + end) / 2, y: 11, "text-anchor": "middle" }, i));
-      if (end - lastLabel < 32) continue;
-      parts.push(svgEl("text", { x: end, y: height - m.bottom + 18, "text-anchor": "middle" }, clock(s.endTime)));
-      lastLabel = end;
-    }
-  } else {
-    const hours = total / 60;
-    const maxTicks = Math.max(2, Math.floor((width - m.left) / 60));
-    const step = [0.25, 0.5, 1, 2, 4, 6, 12, 24, 48].find((s) => hours / s <= maxTicks) ?? Math.ceil(hours / maxTicks);
-    for (let h = 0; h <= hours; h += step) {
-      parts.push(svgEl("text", { x: x(h * 60), y: height - m.bottom + 18, "text-anchor": "middle" }, h));
-    }
+  const clock = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+  let lastLabel = -Infinity;
+  for (const [i, s] of [{ endTime: 0 }, ...curve.steps].entries()) {
+    const end = x(s.endTime);
+    parts.push(svgEl("line", { class: "grid", x1: end, x2: end, y1: m.top, y2: height - m.bottom }));
+    if (s.time > 0) parts.push(svgEl("text", { class: "label", x: (x(s.startTime) + end) / 2, y: 11, "text-anchor": "middle" }, i));
+    // Leave out labels that would overlap, but always keep the last one.
+    const crowded = end - lastLabel < 34 || (i < curve.steps.length && x(curve.totalTime) - end < 36);
+    if (crowded && i < curve.steps.length) continue;
+    parts.push(svgEl("text", { x: end, y: height - m.bottom + 18, "text-anchor": "middle" }, clock(s.endTime)));
+    lastLabel = end;
   }
-  parts.push(svgEl("text", { x: width - m.right, y: height - 4, "text-anchor": "end" },
-    byPhase ? "Hours and minutes from the start (not to scale)" : "Time (hours)"));
+  parts.push(svgEl("text", { x: width - m.right, y: height - 4, "text-anchor": "end" }, "Hours and minutes from the start (not to scale)"));
 
   if (activePhase !== null && curve.steps[activePhase]) {
     const s = curve.steps[activePhase];
@@ -758,7 +765,7 @@ function plot(svg, width, height, { activePhase = null, byPhase = false } = {}) 
   const nearEdge = x(peakTime) > width - 70;
   parts.push(svgEl("text", { class: "label", x: x(peakTime) + (nearEdge ? -4 : 0), y: y(peak) - 10, "text-anchor": nearEdge ? "end" : "start" }, temp(peak)));
   svg.replaceChildren(...parts);
-  return { x, y, m, width, height, total };
+  return { x, y, m, width, height, time };
 }
 
 let cursor = 0;
@@ -779,8 +786,8 @@ function showAt(time) {
 }
 const hideCursor = () => { hover.replaceChildren(); tip.hidden = true; };
 const pointerTime = (e) => {
-  const { m, width, total } = scale;
-  return ((e.clientX - svg.getBoundingClientRect().left - m.left) / (width - m.left - m.right)) * total;
+  const { m, width, time } = scale;
+  return time.toTime((e.clientX - svg.getBoundingClientRect().left - m.left) / (width - m.left - m.right));
 };
 svg.addEventListener("pointermove", (e) => showAt(pointerTime(e)));
 svg.addEventListener("pointerdown", (e) => showAt(pointerTime(e)));
@@ -798,13 +805,28 @@ new ResizeObserver(drawChart).observe(chart);
 
 /* ---------- firing sheet ---------- */
 
+// The link's QR code, so a printed sheet can be scanned back into the page.
+function drawCode(url) {
+  const code = qrcode(0, "L");
+  code.addData(url);
+  code.make();
+  const n = code.getModuleCount(), quiet = 2;
+  let d = "";
+  for (let row = 0; row < n; row++) {
+    for (let col = 0; col < n; col++) if (code.isDark(row, col)) d += `M${col + quiet} ${row + quiet}h1v1h-1z`;
+  }
+  const svg = svgEl("svg", { viewBox: `0 0 ${n + 2 * quiet} ${n + 2 * quiet}`, "shape-rendering": "crispEdges" });
+  svg.append(svgEl("path", { d, fill: "#000" }));
+  return svg;
+}
+
 const firingName = () => $("firing").selectedOptions[0].text;
 
 function renderSheet() {
   const s = settings;
   const facts = [
     ["Glass", glassName(s.glass)], ["Kiln", OVENS[s.oven]], ["Firing type", firingName()],
-    ["Largest dimension (probably cm)", s.size], ["Most layers", s.layers],
+    ["Largest dimension", `${s.size} (probably cm)`], ["Most layers", s.layers],
     ["Room temperature", temp(s.room)], ["Total time", formatTime(curve.totalTime)],
     ["Schedule", edited ? "Edited by hand" : "As calculated"],
   ];
@@ -812,8 +834,14 @@ function renderSheet() {
   $("sheet-settings").replaceChildren(...facts.map(([name, value]) =>
     el("div", {}, el("dt", { textContent: name }), el("dd", { textContent: value }))));
   const drawing = svgEl("svg", {});
-  plot(drawing, 700, 250, { byPhase: true });
+  plot(drawing, 700, 250);
   $("sheet-chart").replaceChildren(drawing);
+  const link = scheduleLink();
+  $("sheet-link").hidden = !link;
+  if (link) {
+    $("sheet-link").href = link;
+    $("sheet-code").replaceChildren(drawCode(link));
+  }
   $("sheet-rows").replaceChildren(...curve.steps.map((p, i) => el("tr", {},
     el("th", { textContent: `${i + 1}. ${p.name}` }),
     ...[temp(p.startTemp), temp(p.endTemp), rateText(p.rate), `${p.hold} min`, formatTime(p.time)]
@@ -833,6 +861,50 @@ window.addEventListener("beforeprint", () => {
 });
 window.addEventListener("afterprint", () => { document.title = pageTitle; });
 $("download").addEventListener("click", () => window.print());
+
+/* ---------- link ---------- */
+
+const linkText = () => encodeSchedule(data, { settings, phases, edited, unit });
+// A file opened from disk has no address that works anywhere else.
+const scheduleLink = () => (location.protocol.startsWith("http") ? `${location.href.split("#")[0]}#${linkText()}` : null);
+
+// Keeps the address up to date, so a reload or a bookmark brings back the same schedule.
+let linkTimer = null;
+let lastWrite = -Infinity;
+let started = false;   // the address stays clean until something is changed
+function writeLink() {
+  clearTimeout(linkTimer);
+  linkTimer = null;
+  lastWrite = performance.now();
+  try { history.replaceState(null, "", `#${linkText()}`); } catch { /* the schedule just isn't in the address */ }
+}
+function saveLink() {
+  if (!started) return;
+  // Browsers limit how often the address may change, so wait only when changes come close together.
+  clearTimeout(linkTimer);
+  if (performance.now() - lastWrite > 400) writeLink();
+  else linkTimer = setTimeout(writeLink, 400);
+}
+
+// Returns false if there is no schedule to open in the address.
+function openLink() {
+  const text = location.hash.slice(1);
+  if (!text) return false;
+  const saved = decodeSchedule(data, text);
+  if (!saved) {
+    offerUndo("The schedule in the link could not be read, so this is a calculated one.", null);
+    return false;
+  }
+  ({ settings, phases, edited, unit } = saved);
+  writeSettings(settings);
+  showUnit();
+  checkInputs(form);
+  clearUndo();
+  renderRows();
+  if (saved.outdated) offerUndo("The calculation has changed since this link was made. You see the schedule from the link.", null);
+  return true;
+}
+window.addEventListener("hashchange", () => { clearTimeout(linkTimer); linkTimer = null; openLink(); });
 
 /* ---------- survey ---------- */
 
@@ -875,7 +947,8 @@ exact.top = defaultTop(currentGlass(), $("firing").value);
 $("app").hidden = false;
 $("questions").hidden = false;
 showUnit();
-rebuild();
+if (!openLink()) rebuild();
+started = true;
 </script>
 </body>
 </html>
